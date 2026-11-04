@@ -535,6 +535,14 @@ DiagnosticsPlan Model::Diagnostics(const fs::path& reportDir, const std::string&
     return d;
 }
 
+bool Model::UnreadMessages() const {
+    const GameChoice* g = game();
+    if (!g || !g->is_game) return false;
+    for (const ModEntry& m : mods_)
+        if (m.id == "d2r-vr" && m.installed) return AuthenticUnreadMessages(g->install.dir);
+    return false;
+}
+
 StartOutcome Model::Play(bool dry_run, bool skip_first_start_check) {
     StartOutcome out;
     const GameChoice* g = game();

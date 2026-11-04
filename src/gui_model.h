@@ -168,6 +168,11 @@ public:
     // asks the PC's OpenXR runtime what it gives the headset and writes one text report. Run with the game closed; it changes nothing on the PC.
     DiagnosticsPlan Diagnostics(const fs::path& reportDir, const std::string& stamp, bool game_running) const;
 
+    // ---- unread messages: D2R VR Authentic is installed here and its Settings says a reply to a crash report is unread ([support] unread_replies=1 in its
+    // d2r_vr.ini, AuthenticUnreadMessages). The launcher only reads that flag: no network, no crash logic.
+    bool UnreadMessages() const;
+    static constexpr const char* kUnreadCaption = "Unread messages - open Settings";
+
     // ---- what is remembered
     LauncherSettings& settings() { return settings_; }
     void SaveSettings();                                     // never with --dry-run

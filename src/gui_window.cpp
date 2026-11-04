@@ -131,6 +131,7 @@ const COLORREF kMuted = RGB(92, 92, 92);
 const COLORREF kOk = RGB(14, 112, 14);
 const COLORREF kWarn = RGB(150, 86, 0);           // amber, dark enough to read on the light window
 const COLORREF kError = RGB(190, 30, 20);
+const COLORREF kAlertPressed = RGB(140, 22, 14);  // the settings button while it blinks for unread messages, pressed
 
 COLORREF ToneColor(Tone t) {
     switch (t) {
@@ -178,6 +179,8 @@ constexpr WPARAM kDiagNotStarted = 0xFFFFFFF0, kDiagTimedOut = 0xFFFFFFF1;
 constexpr DWORD kDiagWaitMs = 150000;          // ~20 s with the headset on; the report program gives up by itself within 90 s
 constexpr UINT_PTR kTimerPoll = 1;
 constexpr UINT_PTR kTimerShotGuard = 2;
+constexpr UINT_PTR kTimerBlink = 3;            // the settings button blinks red while D2R VR Authentic's Settings has unread messages
+constexpr UINT kBlinkMs = 700;
 constexpr UINT kPollMs = 1500;
 constexpr ULONGLONG kStartGraceMs = 10000;     // after a start: no second Play until the game shows up (or this long)
 constexpr ULONGLONG kUpdateRecheckMs = 60ull * 60 * 1000;   // a window left open asks the servers again when it comes back to the front this long after the last look
@@ -209,10 +212,11 @@ struct Fonts {
 struct Card {
     int mod = -1;                  // index into Model::mods()
     bool compact = false;          // an "other" D2RLoader mod: one line
-    RECT rc{}, icon{}, radio{}, desc{}, meta{}, note{}, badge{}, state{}, install{}, uninstall{}, link{}, version{};
+    RECT rc{}, icon{}, radio{}, desc{}, meta{}, note{}, badge{}, alert{}, state{}, install{}, uninstall{}, link{}, version{};
     HWND radio_wnd = nullptr, link_wnd = nullptr, install_wnd = nullptr, uninstall_wnd = nullptr;
     std::wstring name, shown_name, description, meta_text, note_text, tip;
     std::wstring badge_text;               // amber: "Update available: 0.167.0 -> 0.168.0"
+    std::wstring alert_text;               // red: "Unread messages - open Settings" (Authentic, while its Settings has an unread reply)
     std::wstring install_label;            // "Install" / "Update", empty = no button
     std::wstring uninstall_label;          // "Uninstall" on an installed D2R VR mod, empty = no button
     Piece piece = Piece::Loader;           // which piece the Install / Update button asks the install view for
@@ -292,6 +296,8 @@ private:
     void ShowOutcome(const StartOutcome& so);
     void DoSettings();
     void DoLogs();
+    void CheckUnread();                   // reads the flag again (start, every poll, another game folder, the mods changed)
+    bool SettingsBlinks() const;          // unread messages and the settings button is Authentic's
     void DoDiagnostics();                 // "Launch diagnostics": D2R VR Headset Report, its report on the Desktop
     void OnDiagnosticsDone(WPARAM code);
     void OnCardUninstall(int cardIndex);
@@ -352,6 +358,8 @@ private:
     ULONGLONG update_asked_at_ = 0;        // when the quiet check last asked the servers (0 = not yet)
     int update_pending_ = 0;               // answers of the quiet check still to come
     bool update_again_ = false;            // another game folder was chosen while the servers were being asked: ask again for it
+    bool unread_ = false;                  // D2R VR Authentic's Settings has unread messages (Model::UnreadMessages): its card says so, its settings button blinks
+    bool blink_on_ = false;                // the red half of the blink
     bool diag_running_ = false;            // D2R VR Headset Report runs (Launch diagnostics): its button and Play wait
     fs::path diag_report_;                 // where it was told to write its report
     int paints_ = 0;
@@ -452,6 +460,7 @@ bool Window::Init() {
     if (!model_.startup_notes().empty()) Say(Tone::Warn, model_.startup_notes().front(), false);
     else SayReady();
 
+    CheckUnread();                       // Authentic's Settings may have unread messages
     game_running_ = model_.GameRunning();
     UpdateButtons();
     Layout();
@@ -688,6 +697,7 @@ void Window::UpdateButtons() {
     const int idx = model_.runtime_index();
     EnableWindow(btn_rt_browse_, idx >= 0 && idx < static_cast<int>(model_.runtimes().size()) && model_.runtimes()[static_cast<size_t>(idx)].id == "file");
     InvalidateRect(btn_play_, nullptr, TRUE);
+    InvalidateRect(btn_settings_, nullptr, TRUE);       // blinks only while it is Authentic's
     Layout();
 }
 
@@ -774,6 +784,7 @@ void Window::RebuildCards() {
         const Model::CardOffer offer = model_.OfferFor(m);
         if (offer.kind != Model::CardOffer::Kind::None) c.install_label = W(offer.label);
         c.badge_text = W(offer.badge);
+        if (m.id == "d2r-vr" && unread_) c.alert_text = W(Model::kUnreadCaption);
         c.uninstall_label = W(model_.UninstallFor(m).label);
         PieceOfModId(m.id, &c.piece);
         c.tip = c.name;
@@ -916,6 +927,10 @@ int Window::ComputeCards(int width) {
             if (!c.badge_text.empty()) {
                 c.badge = RECT{text_l + indent, bottom + S(3), text_r, bottom + S(3) + fonts_.ui_h};
                 bottom = c.badge.bottom;
+            }
+            if (!c.alert_text.empty()) {
+                c.alert = RECT{text_l + indent, bottom + S(3), text_r, bottom + S(3) + fonts_.ui_h};
+                bottom = c.alert.bottom;
             }
         } else if (!c.note_text.empty()) {
             // what is wrong with a smaller card's mod (a damaged manifest): one small line, in full in the tooltip
@@ -1267,6 +1282,7 @@ void Window::DrawCard(HDC dc, const Card& c, int dx, int dy, bool selected, bool
     text(c.meta_text, fonts_.fine, kMuted, off(c.meta), DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
     text(c.note_text, fonts_.fine, kWarn, off(c.note), DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
     text(c.badge_text, fonts_.ui, kWarn, off(c.badge), DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);      // "Update available: 0.167.0 -> 0.168.0"
+    text(c.alert_text, fonts_.ui, kError, off(c.alert), DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);      // "Unread messages - open Settings"
     if (c.compact) {
         // another mod: its version, small, on the right (a D2RLoader mod without data of its own has none to show)
         const ModEntry& m = model_.mods()[static_cast<size_t>(c.mod)];
@@ -1386,6 +1402,7 @@ void Window::AfterGameChange() {
     UpdateButtons();
     StartLoaderCheck();
     StartUpdateCheck(true);              // what is installed in this folder decides what counts as newer
+    CheckUnread();
     SayReady();
 }
 
@@ -1403,6 +1420,7 @@ void Window::FullRefresh() {
     UpdateGameLine();
     UpdateModUi();
     if (!model_.loader_hashed()) StartLoaderCheck();
+    CheckUnread();
     AppendLog("The mods in the game folder changed.");
 }
 
@@ -1875,6 +1893,34 @@ void Window::Poll() {
         changed = true;
     }
     if (changed) UpdateButtons();
+    CheckUnread();
+}
+
+// D2R VR Authentic's Settings writes [support] unread_replies=1 while a reply to the player's crash report is unread and clears it once shown: the
+// launcher only reads it. While it is set, Authentic's card says "Unread messages - open Settings" in red and the settings button (when it is Authentic's)
+// blinks red; it stops by itself when Settings clears the flag.
+void Window::CheckUnread() {
+    const bool u = model_.UnreadMessages();
+    if (u == unread_) return;
+    unread_ = u;
+    blink_on_ = u;                                  // starts on the red half (a screenshot shows it)
+    if (u) {
+        SetTimer(hwnd_, kTimerBlink, kBlinkMs, nullptr);
+        AppendLog(std::string("D2R VR Authentic: ") + Model::kUnreadCaption);
+    } else {
+        KillTimer(hwnd_, kTimerBlink);
+    }
+    HWND f = GetFocus();
+    const int fid = f ? GetDlgCtrlID(f) : 0;
+    RebuildCards();                                  // the card's red line comes or goes
+    if (fid >= IDC_CARD_RADIO && fid < IDC_CARD_RADIO + static_cast<int>(cards_.size()) && cards_[static_cast<size_t>(fid - IDC_CARD_RADIO)].radio_wnd)
+        SetFocus(cards_[static_cast<size_t>(fid - IDC_CARD_RADIO)].radio_wnd);
+    if (btn_settings_) InvalidateRect(btn_settings_, nullptr, FALSE);
+}
+
+bool Window::SettingsBlinks() const {
+    const ModEntry* m = model_.mod();
+    return unread_ && m && m->id == "d2r-vr";
 }
 
 // ------------------------------------------------------------------ screenshot
@@ -2046,7 +2092,8 @@ LRESULT Window::OnMain(UINT m, WPARAM w, LPARAM l) {
                 std::wstring text;
                 for (const wchar_t* c = buf; *c; ++c)       // the mnemonic marker is not drawn
                     if (*c != L'&') text += *c;
-                DrawBigButton(d, text, kSlate, kSlatePressed);
+                if (SettingsBlinks() && blink_on_) DrawBigButton(d, text, kError, kAlertPressed);
+                else DrawBigButton(d, text, kSlate, kSlatePressed);
             }
             else if (d->CtlID == IDC_RT_COMBO) DrawRuntimeItem(d);
             return TRUE;
@@ -2079,6 +2126,9 @@ LRESULT Window::OnMain(UINT m, WPARAM w, LPARAM l) {
         case WM_TIMER:
             if (w == kTimerPoll) {
                 Poll();
+            } else if (w == kTimerBlink) {
+                blink_on_ = !blink_on_;
+                if (btn_settings_) InvalidateRect(btn_settings_, nullptr, FALSE);
             } else if (w == kTimerShotGuard) {
                 KillTimer(hwnd_, kTimerShotGuard);
                 if (!shot_done_) {
@@ -2136,6 +2186,7 @@ LRESULT Window::OnMain(UINT m, WPARAM w, LPARAM l) {
             return 0;
         case WM_DESTROY:
             KillTimer(hwnd_, kTimerPoll);
+            KillTimer(hwnd_, kTimerBlink);
             PostQuitMessage(exit_code_);
             return 0;
         default:

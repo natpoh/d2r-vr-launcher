@@ -768,3 +768,23 @@ TEST(launch_diagnostics_runs_the_headset_report_beside_the_game_and_says_what_is
     const DiagnosticsPlan d = r.Make().Diagnostics(out, "x", false);
     CHECK(d.kind == DiagnosticsPlan::Kind::NoGame && d.message.find("Browse") != std::string::npos);
 }
+
+TEST(unread_messages_come_from_authentics_own_settings_flag) {
+    Rig r;
+    CHECK(!r.Make().UnreadMessages());                                                   // no Authentic
+    const fs::path ini = r.sb.game / "mods" / "D2R-VR" / "d2rloader" / "plugins" / "d2r_vr.ini";
+    tt::Write(ini, "[support]\r\nunread_replies=1\r\n");
+    CHECK(!r.Make().UnreadMessages());                                                   // a flag, but Authentic is not installed: nothing
+    r.Install("D2R-VR");
+    CHECK(r.Make().UnreadMessages());
+    CHECK(AuthenticUnreadMessages(r.sb.game));
+    tt::Write(ini, "\xEF\xBB\xBF[update]\r\ndevelop=1\r\n[Support]\r\nunread_replies = 0\r\n");    // Settings cleared it (a BOM, another case, spaces)
+    CHECK(!r.Make().UnreadMessages());
+    CHECK(AuthenticDevelopWanted(r.sb.game));                                             // the same file's other flag still reads
+    tt::Write(ini, "[support]\r\ncrash_reports=1\r\n");                                   // no such key: nothing
+    CHECK(!r.Make().UnreadMessages());
+    fs::remove(ini);
+    tt::Write(r.sb.game / "d2rloader" / "plugins" / "d2r_vr.ini", "[support]\r\nunread_replies=2\r\n");    // the old layout's ini, any number but 0
+    CHECK(r.Make().UnreadMessages());
+    CHECK_EQ(AuthenticIniInt(r.sb.game, "support", "unread_replies"), 2L);
+}

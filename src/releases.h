@@ -70,6 +70,13 @@ Release LatestAuthenticSite(HttpClient& http, const std::string& current, const 
 // [update] develop=1 (any non-zero number, as GetPrivateProfileInt reads it) in <game>\mods\D2R-VR\d2rloader\plugins\d2r_vr.ini, else in the
 // old layout's <game>\d2rloader\plugins\d2r_vr.ini. False when neither is there.
 bool AuthenticDevelopWanted(const fs::path& game);
+// A number in that d2r_vr.ini (the mod layout's, else the old layout's), as GetPrivateProfileInt reads it; 0 when no ini or no such key.
+long AuthenticIniInt(const fs::path& game, const std::string& section, const std::string& key);
+// [support] unread_replies: D2R VR Authentic Settings writes 1 while a reply to the player's crash report is unread and 0 once it has shown it
+// (Settings alone talks to the server; the launcher only reads this flag and never writes it). The main window's Settings button blinks while it is 1.
+constexpr const char* kUnreadSection = "support";
+constexpr const char* kUnreadKey = "unread_replies";
+bool AuthenticUnreadMessages(const fs::path& game);
 // Unleashed. Errors: E_IO, E_NOT_FOUND (no release with an installer), E_UNTRUSTED, E_HASH (digest and .sha256 disagree).
 Release LatestUnleashed(HttpClient& http, const std::string& current, const ReleaseSources& src = ReleaseSources());
 

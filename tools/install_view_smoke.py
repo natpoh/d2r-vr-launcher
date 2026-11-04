@@ -18,7 +18,8 @@ What is checked
   3. the main window: the update badge and the Install / Update button of a card, the quiet check (always since 0.3.6: also with the settings of a launcher
      whose old "Check for updates when the launcher starts" box was unticked; off only by --no-update-check; silent when the server is down; not again when the
      window comes back to the front within the hour), Launch diagnostics (D2R VR Headset Report beside D2R.exe: missing, Cancel, a report, a failure, a
-     running game), the offer of the install view on a first run
+     running game), unread messages (Authentic's [support] unread_replies: its card's red line and the settings button blinking red, read live, never
+     written), the offer of the install view on a first run
   2b. the rows of the view: each row's own buttons (Install / Update / Repair / a greyed Up to date, and Uninstall on an installed mod), nothing ticked unless it is a
      real install or update, a downgrade never offered (Authentic 0.170.0 installed while the site says 0.169), an installed version found in a manifest that does not
      validate or in the plugin's version resource, a row's button running only its piece, the row's Uninstall (the question, No runs nothing, the mod's own
@@ -715,7 +716,7 @@ def part_0_version():
     import re
     want = re.search(r'kLauncherVersion = "([^"]+)"', (HERE / "src" / "util.h").read_text(encoding="utf-8")).group(1)
     got = subprocess.run(["powershell", "-NoProfile", "-Command", f"(Get-Item '{EXE}').VersionInfo.FileVersion"], capture_output=True, text=True).stdout.strip()
-    check(want == "0.3.8", f"the launcher is 0.3.8 ({want})")
+    check(want == "0.3.9", f"the launcher is 0.3.9 ({want})")
     check(got == want, f"the exe's version resource follows it ({got!r})")
     cli = Path(EXE).with_name("vrmodlauncher.exe")
     if cli.exists():
@@ -1459,6 +1460,7 @@ def part_3_main_window():
         app.close()
 
     part_3_diagnostics()
+    part_3_unread()
 
     print("  -- the first run: no VR mod installed, the folder found, not given")
     reset_server()
@@ -1504,6 +1506,39 @@ def part_3_main_window():
         main = app.window(MAIN_CLASS)
         time.sleep(2.0)
         check(main is not None and not app.dialogs(), "a folder given with --game is never offered anything")
+    finally:
+        app.close()
+
+
+def part_3_unread():
+    print("  -- unread messages: D2R VR Authentic's Settings wrote [support] unread_replies=1 in its d2r_vr.ini; the launcher only reads it")
+    game, home = make_game("m_unread", loader=True, authentic="0.201.0", unleashed="0.3.27")
+    ini = game / "mods" / "D2R-VR" / "d2rloader" / "plugins" / "d2r_vr.ini"
+    ini.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(FAKE_SETUP, game / "D2R_VR_Settings.exe")           # the settings button is on only when Authentic's Settings is there
+    def flag(v):
+        ini.write_text(f"[update]\r\ndevelop=0\r\n[support]\r\ncrash_reports=1\r\nunread_replies={v}\r\n", encoding="utf-8")
+    reds = {}
+    for name, v, extra in (("unread_on", 1, []), ("unread_off", 0, []), ("unread_unleashed", 1, ["--select", "d2r-pcvr"])):
+        flag(v)
+        code, out = shot(["--game", game, "--home", home, "--no-update-check"] + extra, "main_" + name, env_for(game))
+        reds[name] = count_in(U.Png(out), is_error_red) if code == 0 and out.exists() else -1
+    base = reds["unread_off"]                                       # flag 0: only the pictures' own red (the launcher's logo, Authentic's icon)
+    check(base >= 0 and reds["unread_on"] - base > 3000, f"flag 1, Authentic chosen: its settings button is red and its card says so ({reds['unread_on']} red pixels, {base} with the flag 0)")
+    check(50 < reds["unread_unleashed"] - base < 2000, f"flag 1 with Unleashed chosen: only Authentic's red line, Unleashed's settings button does not blink ({reds['unread_unleashed']}, {base} with the flag 0)")
+    flag(1)
+    line = "D2R VR Authentic: Unread messages - open Settings"
+    app = App(["--game", game, "--home", home, "--no-update-check"], env_for(game))
+    try:
+        main = app.window(MAIN_CLASS)
+        check(main is not None and wait_for(lambda: wtext(dlg(main, M_LOG)).count(line) == 1, 5), "the live window says it once in its log")
+        if main:
+            flag(0)
+            time.sleep(4.0)                     # the poll reads it every 1.5 s: cleared
+            flag(1)
+            check(wait_for(lambda: wtext(dlg(main, M_LOG)).count(line) == 2, 6), "cleared by Settings and set again: seen both times while the window stays open")
+            s = ini.read_text(encoding="utf-8")
+            check("unread_replies=1" in s and "crash_reports=1" in s, "the launcher never writes the ini")
     finally:
         app.close()
 

@@ -74,6 +74,11 @@ controllers in front, then OK. The launcher runs it with no window of its own (`
 stopped after 150 s), Play waits meanwhile, and when the report is written the line under the buttons names it and Explorer opens on it. No report program (an older Authentic),
 a running game or a failure is one line under the buttons, never an error box. `--report-dir DIR` is the test aid that writes it elsewhere and opens no Explorer.
 
+**Unread messages (0.3.9).** D2R VR Authentic's Settings (the only one that talks to the server) writes `[support] unread_replies=1` in the mod's `d2r_vr.ini`
+(`mods\D2R-VR\d2rloader\plugins\`, else the old layout's `d2rloader\plugins\`) while a reply to the player's crash report is unread, and 0 once it has shown it.
+The launcher only reads that flag (at start and with every 1.5 s poll; it never writes it, never asks a server): while it is set, Authentic's card says
+"Unread messages - open Settings" in red and the big settings button blinks red when it is Authentic's. Clearing the flag stops it by itself.
+
 ## The window: `D2RVRLauncher.exe`
 
 Plain Win32 and GDI+ (nothing to install; icon, pictures, manifest and version are in the exe). Built as the CMake target `d2rvrlauncher` on Windows.

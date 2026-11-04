@@ -293,14 +293,22 @@ Release LatestAuthentic(HttpClient& http, const std::string& current, const Rele
     return r;
 }
 
-bool AuthenticDevelopWanted(const fs::path& game) {
-    if (game.empty()) return false;
+long AuthenticIniInt(const fs::path& game, const std::string& section, const std::string& key) {
+    if (game.empty()) return 0;
     const fs::path inis[] = {game / "mods" / "D2R-VR" / "d2rloader" / "plugins" / "d2r_vr.ini", game / "d2rloader" / "plugins" / "d2r_vr.ini"};
     for (const fs::path& ini : inis) {
         std::string text;
-        if (IsFile(ini) && ReadFile(ini, &text)) return IniInt(text, "update", "develop") != 0;
+        if (IsFile(ini) && ReadFile(ini, &text)) return IniInt(text, section, key);
     }
-    return false;
+    return 0;
+}
+
+bool AuthenticDevelopWanted(const fs::path& game) {
+    return AuthenticIniInt(game, "update", "develop") != 0;
+}
+
+bool AuthenticUnreadMessages(const fs::path& game) {
+    return AuthenticIniInt(game, kUnreadSection, kUnreadKey) != 0;
 }
 
 // ------------------------------------------------------------------ GitHub releases (Unleashed; Authentic since 0.3.7)
