@@ -288,7 +288,8 @@ LoaderStatus CheckLoader(const fs::path& game, bool hash) {
         if (r.id != "d2rloader") continue;
         st.reviewed = r.ok;
         for (const std::string& p : r.problems) st.notes.push_back(p);
-        if (r.ok) st.version = "1.3.1-beta";
+        // the release is the one all three files are of; files of two releases mixed pass the manifest's check but keep what the log says
+        if (const LoaderRelease* rel = r.ok ? ReviewedLoaderOf(r.sha256) : nullptr) st.version = rel->version;
     }
     return st;
 }
@@ -562,10 +563,10 @@ StartOutcome StartMod(const StartRequest& req, ProcessProbe& probe, LaunchBacken
     for (const std::string& n : GlobalPluginNotes(req.game)) out.warnings.push_back(n);
     for (const std::string& n : ReShadeEnvironmentNotes(env)) out.warnings.push_back(n);
     const LoaderStatus loader = CheckLoader(req.game, true);
-    if (!loader.present) return refuse("E_LOADER_MISSING", "D2RLoader.exe is not in the game folder. The mods run only under D2RLoader 1.3.1.");
+    if (!loader.present) return refuse("E_LOADER_MISSING", "D2RLoader.exe is not in the game folder. The mods run only under D2RLoader.");
     if (!loader.reviewed) {
         // (the file names and hashes are in loader.notes: `mods` and the log have them; a player needs the one sentence)
-        out.warnings.push_back("D2RLoader's files are not the reviewed 1.3.1-beta ones. The mods were made for 1.3.1-beta.");
+        out.warnings.push_back("D2RLoader's files are not the reviewed ones. The mods were made for D2RLoader " + ReviewedLoaderVersions() + ".");
     }
 
     LaunchContext ctx;

@@ -136,7 +136,7 @@ private:
         const Piece p = Piece::Loader;
         const LoaderPlan plan = LoaderPlanFor(ctx_.env->env, ctx_.pin_file);
         HttpOptions ho;
-        ho.allow_hosts = {"d2rloader.net"};
+        ho.allow_hosts = plan.pin.hosts;
         ho.max_bytes = kLoaderZipMax;
         ho.allow_http_host = TestHost(ctx_.env->env);
         HttpDownloader own(ho);
@@ -150,12 +150,13 @@ private:
         const InstallResult r = InstallD2RLoader(ctx_.game, plan.pin, cache, *ctx_.env->probe, prog, ctx_.home / "backups", plan.own_expected ? &plan.expected : nullptr, &log_);
         PieceOutcome o;
         o.piece = p;
-        o.version = plan.pin.version;
+        o.version = r.version;
         o.downloaded = r.downloaded;
         o.notes = r.notes;
         if (r.already_installed) {
             o.status = JobStatus::AlreadyThere;
-            o.message = "D2RLoader " + plan.pin.version + " is already installed: the reviewed files are in the game folder. Nothing was downloaded or changed.";
+            o.message = "D2RLoader " + (r.version.empty() ? std::string() : r.version + " ") +
+                        "is already installed: the reviewed files are in the game folder. Nothing was downloaded or changed.";
             o.notes.clear();
             return o;
         }

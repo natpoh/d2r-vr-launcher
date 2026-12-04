@@ -13,12 +13,13 @@ namespace vrml {
 
 namespace {
 
-// the top-level names d2r-pcvr's install.py accepts from the D2RLoader archive
+// the top-level names d2r-pcvr's install.py accepts from the D2RLoader archive (mod_identity.LOADER_FILES): 1.4.0-beta added
+// THIRD_PARTY_NOTICES.txt, D2RLoader's licence notices, which go beside D2RLoader.exe like its other files
 bool LoaderArchiveAllows(const std::string& name, bool is_dir) {
     const size_t slash = name.find('/');
     const std::string top = Lower(slash == std::string::npos ? name : name.substr(0, slash));
     if (top == "mods" || top == "d2rloader") return slash != std::string::npos || is_dir;
-    if (top == "d2rloader.exe" || top == "d2rcore.dll" || top == "d2rloader.mpq") return slash == std::string::npos && !is_dir;
+    if (top == "d2rloader.exe" || top == "d2rcore.dll" || top == "d2rloader.mpq" || top == "third_party_notices.txt") return slash == std::string::npos && !is_dir;
     return false;
 }
 
@@ -88,7 +89,7 @@ std::vector<ExpectedFile> LoaderExpectedFiles() {
     return out;
 }
 
-bool FilesMatch(const fs::path& root, const std::vector<ExpectedFile>& expected, std::vector<std::string>* problems) {
+bool FilesMatch(const fs::path& root, const std::vector<ExpectedFile>& expected, std::vector<std::string>* problems, std::map<std::string, std::string>* sha256) {
     bool ok = true;
     for (const ExpectedFile& f : expected) {
         const fs::path p = root / P(f.rel);
@@ -96,7 +97,11 @@ bool FilesMatch(const fs::path& root, const std::vector<ExpectedFile>& expected,
         if (!IsFile(p)) {
             ok = false;
             if (problems) problems->push_back(f.rel + " is missing");
-        } else if (!Sha256File(p, &h) || !HashAccepted(f.sha256_any_of, h)) {
+            continue;
+        }
+        const bool hashed = Sha256File(p, &h);
+        if (hashed && sha256) (*sha256)[f.rel] = h;
+        if (!hashed || !HashAccepted(f.sha256_any_of, h)) {
             ok = false;
             if (problems) problems->push_back(f.rel + " is not the reviewed file (SHA-256 " + h + ")");
         }
@@ -119,13 +124,18 @@ InstallResult InstallD2RLoader(const fs::path& game, const Pin& pin, DepsCache& 
     const std::vector<ExpectedFile> expected = expectedIn ? *expectedIn : LoaderExpectedFiles();
     if (expected.empty()) Throw("E_PRECONDITION", "the list of reviewed D2RLoader files is empty");
 
-    // 2. already there
-    if (FilesMatch(game, expected)) {
+    // 2. already there: the pinned release's files or those of an earlier reviewed one (1.3.1-beta is left as it is, see deps.h)
+    std::map<std::string, std::string> found;
+    if (FilesMatch(game, expected, nullptr, &found)) {
+        const LoaderRelease* rel = ReviewedLoaderOf(found);
         res.already_installed = true;
-        res.notes.push_back("D2RLoader " + pin.version + " is already installed (the reviewed files are in the game folder).");
-        say("already installed");
+        res.version = rel ? rel->version : expectedIn ? pin.version : "";        // "": the files of two reviewed releases mixed
+        res.notes.push_back("D2RLoader " + (res.version.empty() ? std::string() : res.version + " ") +
+                            "is already installed (the reviewed files are in the game folder).");
+        say("already installed" + (res.version.empty() ? std::string() : ": " + res.version));
         return res;
     }
+    res.version = pin.version;
 
     // 3. the archive (download + hash check; a cached good file is reused)
     Downloader* dl = cache.downloader();

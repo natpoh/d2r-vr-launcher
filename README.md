@@ -36,8 +36,9 @@ installer\build_launcher_installer.ps1 -BuildDir build\Release  # D2R_VR_Launche
 
 ## Installing from the launcher: `releases` and `install`
 
-The launcher can install or update the three pieces itself: **D2RLoader** (the pinned 1.3.1-beta ZIP, checked against the two reviewed archive hashes and the three reviewed file
-hashes, unpacked by the launcher's own ZIP reader, with backups, the player's `d2rloader.toml` and `mods\` kept, and a rollback if a move fails), **D2R VR Authentic** and **D2R VR Unleashed**
+The launcher can install or update the three pieces itself: **D2RLoader** (the pinned 1.4.0-beta ZIP of D2RLoader's GitHub release, checked against the reviewed archive hash and the three
+reviewed file hashes, unpacked by the launcher's own ZIP reader, with backups, the player's `d2rloader.toml` and `mods\` kept, and a rollback if a move fails; a game folder that already has the
+reviewed 1.3.1-beta files is left as it is), **D2R VR Authentic** and **D2R VR Unleashed**
 (each mod's own Setup, downloaded over https from its own host, proven by a published SHA-256 when there is one, started - elevated for Authentic - and followed by a look at whether the mod is
 now in that game folder). `--dry-run` says what would be downloaded from where and what it needs, and stops. Where each piece comes from, how it is proven, what needs administrator rights,
 and what is still missing: [docs/INSTALL_PATH.md](docs/INSTALL_PATH.md). The code: `src/net` (WinHTTP, https only, host list, size cap, cancel), `zip`, `install`, `releases`, `setup_run`, `cli_install`;

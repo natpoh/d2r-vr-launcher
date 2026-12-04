@@ -77,8 +77,8 @@ TEST(a_fresh_game_lists_the_three_pieces_and_says_what_is_missing) {
     CHECK_EQ(Row(rows, Piece::Unleashed).name, std::string("D2R VR Unleashed"));
     CHECK_EQ(Row(rows, Piece::Loader).installed, std::string("missing"));
     CHECK(Row(rows, Piece::Loader).installed_tone == Tone::Warn);
-    CHECK_EQ(Row(rows, Piece::Loader).latest, std::string("1.3.1-beta (pinned)"));
-    CHECK_EQ(Row(rows, Piece::Loader).source, std::string("d2rloader.net, hash pinned in the launcher"));
+    CHECK_EQ(Row(rows, Piece::Loader).latest, std::string("1.4.0-beta (pinned)"));
+    CHECK_EQ(Row(rows, Piece::Loader).source, std::string("GitHub release of D2RLoader, hash pinned in the launcher"));
     CHECK_EQ(Row(rows, Piece::Authentic).installed, std::string("not installed"));
     // while the servers are being asked: "checking...", nothing ticked, nothing to start
     CHECK_EQ(Row(rows, Piece::Authentic).latest, std::string("checking..."));

@@ -1,8 +1,10 @@
 // D2RLoader's pin and the checks around it: hash acceptance, the cache, requirement checks. No network: a stand-in downloader.
+#include <cctype>
 #include <fstream>
 #include <regex>
 
 #include "deps.h"
+#include "mods.h"
 #include "sandbox.h"
 #include "sha256.h"
 #include "test.h"
@@ -32,8 +34,20 @@ Pin TestPin() {
     p.version = "1.0";
     p.url = "https://example.invalid/thing.zip";
     p.file = "thing.zip";
-    p.sha256 = {Sha256Hex("the archive"), Sha256Hex("the repacked archive")};   // current + historical, as with D2RLoader
+    p.sha256 = {Sha256Hex("the archive"), Sha256Hex("the repacked archive")};   // current + historical, as D2RLoader 1.3.1-beta's pin had
     return p;
+}
+
+const char* k140[] = {"ebca4731f2a9e0115b50efe397b0c4028c40d1f0da9f4d75905c0350ce2d12a5", "ee2ad5b74b4c2bd2bb76b7dbcf3a6c24e7bb5bad005987995655ccd8e4517d2a",
+                      "7051907880932fb9dd88a40ee094ed05902bb378fc472cfb785f6da59584b121"};
+const char* k131[] = {"93021dad48533bcfca8a95c69a0cc00cdb9008a3ce6ceba1d04c7aca71985a10", "2a868d013d2e0830bd2d9e04b918b19e46a73cf726c833e70d089b948fdeb5a2",
+                      "1f02aa4e3179cb8a8417125160aa3ef18003ea81ee1a4f54e0a76fd3f22d933b"};
+const char* kLoaderFiles[] = {"D2RLoader.exe", "D2RCore.dll", "d2rloader.mpq"};
+
+std::map<std::string, std::string> Hashes(const char* const* h) {
+    std::map<std::string, std::string> m;
+    for (int i = 0; i < 3; ++i) m[kLoaderFiles[i]] = h[i];
+    return m;
 }
 
 std::string Slurp(const fs::path& p) {
@@ -44,18 +58,72 @@ std::string Slurp(const fs::path& p) {
 
 }  // namespace
 
-TEST(the_two_reviewed_d2rloader_hashes) {
+TEST(the_reviewed_d2rloader_archive) {
     const Pin& pin = D2RLoaderPin();
-    CHECK_EQ(pin.sha256.size(), size_t(2));
-    CHECK(HashAccepted(pin.sha256, "f7bf0287398890b09bcc68b576327e727304bd88f7be80160f9676e8bd6871e2"));     // current
-    CHECK(HashAccepted(pin.sha256, "9286c6b5bff7f1043658411dbea305faa9698b6a455e6441668fc6d02c22aad7"));     // historical (before the repack)
-    CHECK(HashAccepted(pin.sha256, "F7BF0287398890B09BCC68B576327E727304BD88F7BE80160F9676E8BD6871E2"));     // case does not matter
-    CHECK(!HashAccepted(pin.sha256, "f7bf0287398890b09bcc68b576327e727304bd88f7be80160f9676e8bd6871e3"));    // one digit off
+    CHECK_EQ(pin.version, std::string("1.4.0-beta"));
+    CHECK_EQ(pin.sha256.size(), size_t(1));
+    CHECK(HashAccepted(pin.sha256, "a4f45cbf28b597874e802019162bb19b1a6d40336761a4c3bf6b0ce9d64c0c95"));
+    CHECK(HashAccepted(pin.sha256, "A4F45CBF28B597874E802019162BB19B1A6D40336761A4C3BF6B0CE9D64C0C95"));     // case does not matter
+    CHECK(!HashAccepted(pin.sha256, "a4f45cbf28b597874e802019162bb19b1a6d40336761a4c3bf6b0ce9d64c0c96"));    // one digit off
+    CHECK(!HashAccepted(pin.sha256, "f7bf0287398890b09bcc68b576327e727304bd88f7be80160f9676e8bd6871e2"));    // 1.3.1-beta's ZIPs are not this pin's
+    CHECK(!HashAccepted(pin.sha256, "9286c6b5bff7f1043658411dbea305faa9698b6a455e6441668fc6d02c22aad7"));
     CHECK(!HashAccepted(pin.sha256, ""));
-    CHECK(!HashAccepted(pin.sha256, "f7bf"));
+    CHECK(!HashAccepted(pin.sha256, "a4f4"));
     CHECK(!HashAccepted(pin.sha256, std::string(64, '0')));
-    CHECK_EQ(pin.url, std::string("https://d2rloader.net/downloads/D2RLoader-1.3.1-beta.zip"));
+    // the GitHub release itself (d2rloader.net's names follow whatever release is current), and the servers its redirect goes through
+    CHECK_EQ(pin.url, std::string("https://github.com/D2RLoader/D2RLoader/releases/download/v1.4.0-beta/D2RLoader-1.4.0-beta.zip"));
+    CHECK_EQ(pin.file, std::string("D2RLoader-1.4.0-beta.zip"));
+    CHECK(pin.hosts == std::vector<std::string>({"github.com", "*.githubusercontent.com"}));
     for (const std::string& h : pin.sha256) CHECK(IsSha256Hex(h));
+}
+
+TEST(the_reviewed_releases_are_1_4_0_and_1_3_1) {
+    const std::vector<LoaderRelease>& r = ReviewedLoaders();
+    REQUIRE(r.size() == 2);
+    CHECK_EQ(r[0].version, D2RLoaderPin().version);                  // the pin's own first
+    CHECK_EQ(r[1].version, std::string("1.3.1-beta"));
+    CHECK(r[0].sha256 == Hashes(k140));
+    CHECK(r[1].sha256 == Hashes(k131));
+    CHECK_EQ(ReviewedLoaderVersions(), std::string("1.4.0-beta or 1.3.1-beta"));
+}
+
+TEST(a_release_is_named_only_by_all_of_its_files) {
+    const LoaderRelease* r = ReviewedLoaderOf(Hashes(k140));
+    REQUIRE(r != nullptr);
+    CHECK_EQ(r->version, std::string("1.4.0-beta"));
+    r = ReviewedLoaderOf(Hashes(k131));
+    REQUIRE(r != nullptr);
+    CHECK_EQ(r->version, std::string("1.3.1-beta"));
+    std::map<std::string, std::string> upper = Hashes(k131);
+    for (auto& kv : upper)
+        for (char& c : kv.second) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    CHECK(ReviewedLoaderOf(upper) == &ReviewedLoaders()[1]);          // case does not matter
+    std::map<std::string, std::string> mixed = Hashes(k140);
+    mixed["D2RCore.dll"] = k131[1];
+    CHECK(ReviewedLoaderOf(mixed) == nullptr);                       // two releases mixed: neither
+    std::map<std::string, std::string> missing = Hashes(k140);
+    missing.erase("d2rloader.mpq");
+    CHECK(ReviewedLoaderOf(missing) == nullptr);
+    CHECK(ReviewedLoaderOf({}) == nullptr);
+}
+
+TEST(the_built_in_manifests_accept_exactly_the_reviewed_releases) {
+    // CheckLoader and the installer read requires[d2rloader] of the built-in profiles: each file, one hash per reviewed release, newest first
+    REQUIRE(BuiltinMods().size() == 2);
+    for (const Manifest& m : BuiltinMods()) {
+        const Requirement* loader = nullptr;
+        for (const Requirement& r : m.requires_)
+            if (r.id == "d2rloader") loader = &r;
+        REQUIRE(loader != nullptr);
+        CHECK_EQ(loader->version, D2RLoaderPin().version);
+        REQUIRE(loader->files.size() == 3);
+        for (size_t i = 0; i < 3; ++i) {
+            CHECK_EQ(GameRel(loader->files[i].path), std::string(kLoaderFiles[i]));
+            REQUIRE(loader->files[i].sha256_any_of.size() == ReviewedLoaders().size());
+            for (size_t k = 0; k < ReviewedLoaders().size(); ++k)
+                CHECK_EQ(loader->files[i].sha256_any_of[k], ReviewedLoaders()[k].sha256.at(kLoaderFiles[i]));
+        }
+    }
 }
 
 TEST(the_pin_is_the_one_the_installers_carry) {
@@ -176,7 +244,10 @@ TEST(requirements_are_checked_against_what_the_selected_mod_needs) {
     CHECK(res[1].optional);
 
     tt::Write(sb.game / "D2RCore.dll", "core");
-    CHECK(CheckRequirements(m, sb.game)[0].ok);
+    const RequirementResult good_res = CheckRequirements(m, sb.game)[0];
+    CHECK(good_res.ok);
+    CHECK_EQ(good_res.sha256.at("D2RLoader.exe"), good);      // the hash of each file with a list, by its game-relative name
+    CHECK(good_res.sha256.count("D2RCore.dll") == 0);         // no list: only its presence is checked
     tt::Write(sb.game / "D2RLoader.exe", "a different D2RLoader");
     res = CheckRequirements(m, sb.game);
     CHECK(!res[0].ok);
