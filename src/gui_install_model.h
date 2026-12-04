@@ -39,9 +39,9 @@ enum class CheckState { NotAsked, Checking, Done, Failed };
 struct InstallRow {
     Piece piece = Piece::Loader;
     std::string name;
-    std::string installed;          // "reviewed 1.3.1-beta files", "missing", "files differ", "0.167.0", "not installed", "checking its files..."
+    std::string installed;          // "reviewed 1.4.0-beta files", "reviewed 1.3.1-beta files", "missing", "files differ", "0.167.0", "not installed", "checking its files..."
     Tone installed_tone = Tone::Normal;
-    std::string latest;             // "checking...", "0.168.0 (pre-release)", "could not be found out: ...", "1.3.1-beta (pinned)"
+    std::string latest;             // "checking...", "0.168.0 (pre-release)", "could not be found out: ...", "1.4.0-beta (pinned)"
     Tone latest_tone = Tone::Normal;
     std::string badge;              // amber: "Update available: 0.167.0 -> 0.168.0"
     std::string source;             // "bodywalkvr.com - no checksum published yet"
@@ -83,7 +83,7 @@ public:
     void SetGame(const fs::path& dir, bool is_game);
     void SetGameRunning(bool running);
     void SetLoader(const LoaderStatus& st, bool hashed);
-    void SetLoaderPinVersion(const std::string& v) { pin_version_ = v; }     // what "newest" says for D2RLoader ("1.3.1-beta")
+    void SetLoaderPinVersion(const std::string& v) { pin_version_ = v; }     // what "newest" says for D2RLoader ("1.4.0-beta")
     // from DiscoverMods: the folder as it is now. `version` is ModEntry::found_version ("" = installed, version not known); `from` is ModEntry::found_from
     // ("manifest", "manifest (not valid)", "plugin"): the row says so when the version did not come from a valid manifest.
     void SetInstalled(Piece mod, bool installed, const std::string& version, const std::string& from = "");
@@ -173,7 +173,7 @@ private:
     bool dropped_ = false;                          // a box the player (or a card) ticked was unticked because the answer says it is up to date
     LoaderStatus loader_;
     bool loader_hashed_ = false;
-    std::string pin_version_ = "1.3.1-beta";
+    std::string pin_version_ = "1.4.0-beta";
 
     bool running_ = false, cancel_ = false, setup_open_ = false;
     std::vector<Piece> run_order_;

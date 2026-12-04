@@ -21,7 +21,12 @@ What comes from where
   steam_config.py               the Steam app id the environment rule sets
   steamvr/game_install.py       the game build per store
   steamvr/install.py            the two accepted D2RLoader archive hashes, the archive URL, the processes that must be closed
-  steamvr/evidence/...repack    the three D2RLoader file hashes (his own evidence file)
+  steamvr/evidence/...repack    the three D2RLoader 1.3.1-beta file hashes (his own evidence file)
+  at LOADER_REF, not --ref:     the D2RLoader his Setup moved to when 1.3.1-beta was taken down upstream (2026-12-02): install.py's
+    steamvr/install.py          LOADER_VERSION, LOADER_URL and LOADER_HASHES, and the three 1.4.0-beta file hashes of
+    steamvr/evidence/2026-12-03-loader-1.4.0.json    his evidence file. The built-in profile's requires[d2rloader] is that
+                                release's, with the 1.3.1-beta hashes kept after them (the launcher still accepts a game folder
+                                that has 1.3.1-beta); --for-kit keeps what his files at --ref say (the kit was made for them)
   docs/*.md, installer/README   log file names, the release tag pattern, the license name
   his review of the launcher    `support` (his Discord, in place of the Setup's AppSupportURL) and `install_help` (his words to players),
                                 kept below as SUPPORT and INSTALL_HELP: they are in none of his files yet
@@ -63,6 +68,13 @@ FILES = {
     "installer_readme": "installer/README.md",
     "smoke": "installer/smoke_native_installer.ps1",
 }
+# His commit "D2RLoader 1.4.0-beta: Setup's reviewed archive, now that 1.3.1-beta is gone (#643)": read for the D2RLoader requirement only,
+# whatever --ref is, so the rest of the profile can stay at the release it was made from.
+LOADER_REF = "dc844f8e3fdd004c965bf9ed59819a16fbf2e3d4"
+LOADER_SOURCES = {
+    "loader_install": "steamvr/install.py",
+    "loader_evidence": "steamvr/evidence/2026-12-03-loader-1.4.0.json",
+}
 # Process and file names are lower case in his code; the launcher shows them the way Windows does.
 PROCESS_NAMES = {"d2r.exe": "D2R.exe", "d2rloader.exe": "D2RLoader.exe"}
 LOADER_FILES = {"D2RLoader.exe": "{game}/D2RLoader.exe", "D2RCore.dll": "{game}/D2RCore.dll", "d2rloader.mpq": "{game}/d2rloader.mpq"}
@@ -81,7 +93,9 @@ def git(repo, *args):
 
 
 def read_files(repo, ref):
-    return {key: git(repo, "show", f"{ref}:{path}").replace("\r\n", "\n") for key, path in FILES.items()}
+    texts = {key: git(repo, "show", f"{ref}:{path}").replace("\r\n", "\n") for key, path in FILES.items()}
+    texts.update({key: git(repo, "show", f"{LOADER_REF}:{path}").replace("\r\n", "\n") for key, path in LOADER_SOURCES.items()})
+    return texts
 
 
 def find(pattern, text, what, flags=re.M):
@@ -218,6 +232,58 @@ def facts_loader(t):
     return {"archives": archives, "url": m.group(1), "version": m.group(2), "processes": procs, "files": files}
 
 
+def facts_current_loader(t):
+    """The D2RLoader his Setup pins at LOADER_REF (install.py and the evidence file of that commit, which must agree)."""
+    s = t["loader_install"]
+    version = string_const(s, "LOADER_VERSION", "install.py at LOADER_REF")
+    find(r"^LOADER_ARCHIVE = f'D2RLoader-\{LOADER_VERSION\}\.zip'\s*$", s, "install.py at LOADER_REF: LOADER_ARCHIVE")
+    find(r"^LOADER_URL = f'https://d2rloader\.net/downloads/\{LOADER_ARCHIVE\}'", s, "install.py at LOADER_REF: LOADER_URL")
+    url = f"https://d2rloader.net/downloads/D2RLoader-{version}.zip"
+    block = find(r"^LOADER_HASHES = \((.*?)\n\)", s, "install.py at LOADER_REF: LOADER_HASHES", re.M | re.S).group(1)
+    archives = re.findall(r"'([0-9a-f]{64})'", block)
+    if len(archives) < 1:
+        raise Drift("install.py at LOADER_REF: LOADER_HASHES is empty")
+    evidence = json.loads(t["loader_evidence"])
+    if evidence.get("download_url") != url:
+        raise Drift("the 1.4.0-beta evidence file's download_url is not install.py's LOADER_URL")
+    if [evidence.get("archive", {}).get("sha256")] != archives:
+        raise Drift("the 1.4.0-beta evidence file's archive hash is not install.py's LOADER_HASHES")
+    payload = {p["name"]: p["sha256"] for p in evidence["payloads"]}
+    hashes = {}
+    for name in LOADER_FILES:
+        if name not in payload or not re.fullmatch(r"[0-9a-f]{64}", payload[name]):
+            raise Drift(f"the 1.4.0-beta evidence file has no SHA-256 for {name}")
+        hashes[name] = payload[name]
+    return {"archives": archives, "url": url, "version": version, "hashes": hashes}
+
+
+def requirement(loader, current, for_kit):
+    """requires[d2rloader]. The kit's copy says what his files at --ref say; the built-in profile names the release his Setup pins now
+    (`current`) and keeps the earlier one's file hashes after its own: the launcher accepts a game folder with either."""
+    if for_kit:
+        return {
+            "id": "d2rloader",
+            "version": loader["version"],
+            "provider": "launcher",
+            "note": (f"File hashes of the {loader['version']} files unpacked from the reviewed ZIP, as his {FILES['evidence']} lists them. "
+                     f"x-archive: the {len(loader['archives'])} archive hashes his install.py accepts."),
+            "files": loader["files"],
+            "x-archive": {"url": loader["url"], "sha256_any_of": loader["archives"]},
+        }
+    files = [{"path": f["path"], "sha256_any_of": [current["hashes"][name]] + f["sha256_any_of"]}
+             for name, f in zip(LOADER_FILES, loader["files"])]
+    return {
+        "id": "d2rloader",
+        "version": current["version"],
+        "provider": "launcher",
+        "note": (f"File hashes of the {current['version']} files unpacked from the reviewed ZIP, as his {LOADER_SOURCES['loader_evidence']} "
+                 f"lists them, then of the {loader['version']} ones, as his {FILES['evidence']} lists them: a game folder with either is "
+                 f"accepted. Upstream took {loader['version']} down on 2026-12-02. x-archive: the archive hash his install.py accepts since."),
+        "files": files,
+        "x-archive": {"url": current["url"], "sha256_any_of": current["archives"]},
+    }
+
+
 def facts_docs(t, identity, header):
     c = find(r"`mods/([^/`]+)/d2rloader/logs/(d2r-vr-frame\.log)`", t["coexistence"], "docs/MOD_COEXISTENCE.md: the runtime log")
     if c.group(1) != identity["MOD_NAME"]:
@@ -253,6 +319,7 @@ def assemble(t, commit, tag_exists, icon, for_kit=False):
     dev = facts_dev(t, ident["MOD_NAME"])
     builds, battlenet_experimental = facts_games(t)
     loader = facts_loader(t)
+    current = facts_current_loader(t)
     docs = facts_docs(t, ident, head)
 
     # the files must agree with each other
@@ -331,15 +398,7 @@ def assemble(t, commit, tag_exists, icon, for_kit=False):
             "x-builds-by-store": {"steam": builds["steam"],
                                   "battlenet": builds["battlenet"] + (" (experimental: offline testing)" if battlenet_experimental else "")},
         },
-        "requires": [{
-            "id": "d2rloader",
-            "version": loader["version"],
-            "provider": "launcher",
-            "note": (f"File hashes of the {loader['version']} files unpacked from the reviewed ZIP, as his {FILES['evidence']} lists them. "
-                     f"x-archive: the {len(loader['archives'])} archive hashes his install.py accepts."),
-            "files": loader["files"],
-            "x-archive": {"url": loader["url"], "sha256_any_of": loader["archives"]},
-        }],
+        "requires": [requirement(loader, current, for_kit)],
         "launch": {"options": [option]},
         "logs": [
             mod_logs + docs["frame_log"],
@@ -359,12 +418,14 @@ def assemble(t, commit, tag_exists, icon, for_kit=False):
             "read_with": "git show <commit>:<path> only, none of his code was run",
             "files": [FILES[k] for k in FILES],
         },
-        "x-unverified": unverified(icon, builds, battlenet_experimental, mod, plugin_log, uninstall_exe, iss, head, launch, dev),
+        "x-unverified": unverified(icon, builds, battlenet_experimental, mod, plugin_log, uninstall_exe, iss, head, launch, dev, for_kit),
     })
+    if not for_kit:
+        manifest["x-source"]["d2rloader"] = {"commit": LOADER_REF, "files": list(LOADER_SOURCES.values())}
     return manifest
 
 
-def unverified(icon, builds, experimental, mod, plugin_log, uninstall_exe, iss, head, launch, dev):
+def unverified(icon, builds, experimental, mod, plugin_log, uninstall_exe, iss, head, launch, dev, for_kit=False):
     u = {}
     if not icon:
         u["icon"] = ("left out because no Unleashed artwork exists. For a picture put a PNG or ICO next to this file and add "
@@ -396,8 +457,13 @@ def unverified(icon, builds, experimental, mod, plugin_log, uninstall_exe, iss, 
                    "releases/latest finds them) is not in the repository.")
     u["settings_app"] = ("none, docs/MOD_COEXISTENCE.md says the legacy settings editor is not part of the native Windows package. "
                          f"Settings are mods\\{mod}\\d2rloader\\plugins\\d2r_pcvr.ini.")
-    u["requires[0].files"] = ("the three hashes are the ones in his steamvr/evidence/2026-10-13-loader-archive-repack.json (identical_payloads), "
-                              "not recomputed from the ZIP here. His install.py checks only the archive hashes.")
+    if for_kit:
+        u["requires[0].files"] = ("the three hashes are the ones in his steamvr/evidence/2026-10-13-loader-archive-repack.json (identical_payloads), "
+                                  "not recomputed from the ZIP here. His install.py checks only the archive hashes.")
+    else:
+        u["requires[0].files"] = (f"the first hash of each file is the one in his {LOADER_SOURCES['loader_evidence']} (payloads, at x-source.d2rloader.commit), "
+                                  "the second the one in his steamvr/evidence/2026-10-13-loader-archive-repack.json (identical_payloads). "
+                                  "His install.py checks only the archive hashes.")
     u["everything"] = "read at the commit in x-source. No game, installer, headset or code of his was run."
     return u
 

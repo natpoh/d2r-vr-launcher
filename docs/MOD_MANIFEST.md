@@ -36,7 +36,7 @@ and `.../d2r-pcvr/vrmod-manifest.json`.
 | `install_help` | optional (launcher **0.3.5** and later), plain text: the author's own words to the player about installing the mod (where to get it, what to close first, which choice in the Setup). The launcher shows it wherever it shows install help for the mod: the mod's row in the install view and the tooltip of its card while it is not installed. A manifest that leaves it out keeps the built-in profile's text (D2R VR Unleashed has bearstonem's). Launchers before 0.3.5 do not know the key and report the manifest as not valid (the card keeps working from the built-in profile, with that note), so add it once your players have 0.3.5 |
 | `icon` | a PNG or ICO next to the manifest (`launcher_icon.png`), shown in the mod's card |
 | `game` | `builds` the mod was made for (a warning when the game differs), `stores` (`steam`, `battlenet`), `processes` that must not run when it is started |
-| `requires[]` | `d2rloader` with `files[].sha256_any_of` (the three 1.3.1-beta files) and `x-archive` (URL and the two reviewed ZIP hashes) |
+| `requires[]` | `d2rloader` with `files[].sha256_any_of` (the three files: the 1.4.0-beta hash of each, then the 1.3.1-beta one) and `x-archive` (URL and the reviewed ZIP hash) |
 | `launch.options[0]` | how Play starts the mod: `exe`, `args` (the `-mod` is in them), `cwd`, `via` (`auto`/`direct`/`explorer`), `stores`, `runtimes` (`system`, `steamvr`, `vdxr`, `file`), `env[]` rules (`set`/`unset`, per store) |
 | `settings_app` | `{ "exe": "{game}/D2R_VR_Settings.exe", "label": "D2R VR Authentic Settings", "hint": "..." }`: the big settings button right after Play. `label` is optional (default: the mod's `name` + " Settings"); a mod with no `settings_app` gets a greyed "Settings" |
 | `logs[]` | files the support zip and the Logs button open |
@@ -64,7 +64,7 @@ The manifest's own `version` stays what a launch plan carries (`VRMOD_ACTIVE_VER
   exit 0 started, 1 no ini, 2 no D2RLoader.exe, 3 start failed, 4 the game runs). Its Settings button is the same exe without arguments.
 - **D2R VR Unleashed**: `{game}\D2RLoader.exe -mod D2R-PCVR` with the Steam / Battle.net environment rules of his `launch_windows.py` (SteamOverlayGameId removed; Steam: SteamAppId = SteamGameId = 2536520; Battle.net: both removed).
 - The launcher refuses to start while `D2R.exe` or `D2RLoader.exe` runs, when `D2RLoader.exe` is missing, or when the mod is not installed in the chosen game folder; it warns when
-  D2RLoader's files are not the reviewed 1.3.1-beta ones.
+  D2RLoader's files are not those of a reviewed release (1.4.0-beta, or the earlier 1.3.1-beta, which a game folder may still have).
 
 ## ReShade's folder must not leak from one mod to the other
 

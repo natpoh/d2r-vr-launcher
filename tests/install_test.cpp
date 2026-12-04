@@ -73,9 +73,25 @@ TEST(the_expected_files_are_the_three_reviewed_ones) {
     CHECK_EQ(e[0].rel, std::string("D2RLoader.exe"));
     CHECK_EQ(e[1].rel, std::string("D2RCore.dll"));
     CHECK_EQ(e[2].rel, std::string("d2rloader.mpq"));
-    CHECK_EQ(e[0].sha256_any_of[0], std::string("93021dad48533bcfca8a95c69a0cc00cdb9008a3ce6ceba1d04c7aca71985a10"));
-    CHECK_EQ(e[1].sha256_any_of[0], std::string("2a868d013d2e0830bd2d9e04b918b19e46a73cf726c833e70d089b948fdeb5a2"));
-    CHECK_EQ(e[2].sha256_any_of[0], std::string("1f02aa4e3179cb8a8417125160aa3ef18003ea81ee1a4f54e0a76fd3f22d933b"));
+    // 1.4.0-beta's (what the pin installs), then 1.3.1-beta's (a game folder that has it is left as it is)
+    CHECK_EQ(e[0].sha256_any_of[0], std::string("ebca4731f2a9e0115b50efe397b0c4028c40d1f0da9f4d75905c0350ce2d12a5"));
+    CHECK_EQ(e[1].sha256_any_of[0], std::string("ee2ad5b74b4c2bd2bb76b7dbcf3a6c24e7bb5bad005987995655ccd8e4517d2a"));
+    CHECK_EQ(e[2].sha256_any_of[0], std::string("7051907880932fb9dd88a40ee094ed05902bb378fc472cfb785f6da59584b121"));
+    CHECK_EQ(e[0].sha256_any_of[1], std::string("93021dad48533bcfca8a95c69a0cc00cdb9008a3ce6ceba1d04c7aca71985a10"));
+    CHECK_EQ(e[1].sha256_any_of[1], std::string("2a868d013d2e0830bd2d9e04b918b19e46a73cf726c833e70d089b948fdeb5a2"));
+    CHECK_EQ(e[2].sha256_any_of[1], std::string("1f02aa4e3179cb8a8417125160aa3ef18003ea81ee1a4f54e0a76fd3f22d933b"));
+    for (const ExpectedFile& f : e) CHECK_EQ(f.sha256_any_of.size(), size_t(2));
+}
+
+TEST(the_1_4_0_archive_layout_installs_its_licence_notices_too) {
+    // 1.4.0-beta's ZIP has THIRD_PARTY_NOTICES.txt at the top: it goes beside D2RLoader.exe (d2r-pcvr's install.py does the same)
+    Kit k({{"D2RLoader.exe", kExe}, {"D2RCore.dll", kCore}, {"d2rloader.mpq", kMpq}, {"THIRD_PARTY_NOTICES.txt", "notices"},
+           {"d2rloader/config/d2rloader.toml", "[from]\narchive = true\n"}, {"mods/", ""}});
+    InstallResult r = k.Run();
+    CHECK(!r.already_installed);
+    CHECK_EQ(r.version, std::string("9.9.9-test"));                  // the pin's
+    CHECK_EQ(tt::Read(k.sb.game / "THIRD_PARTY_NOTICES.txt"), std::string("notices"));
+    CHECK_EQ(r.written.size(), size_t(5));
 }
 
 TEST(a_fresh_install_writes_the_files_and_makes_the_mods_folder) {
@@ -137,6 +153,7 @@ TEST(a_second_run_is_a_no_op_that_downloads_nothing) {
     const auto snap = tt::Snapshot(k.sb.game);
     InstallResult r = k.Run();
     CHECK(r.already_installed);
+    CHECK_EQ(r.version, std::string("9.9.9-test"));                  // the caller's own list of files: its pin's release
     CHECK(r.written.empty());
     CHECK_EQ(k.dl.calls, 1);
     CHECK(tt::DiffText(snap, tt::Snapshot(k.sb.game)).empty());
@@ -209,7 +226,8 @@ TEST(a_running_game_or_a_missing_game_is_refused_first) {
 }
 
 TEST(an_archive_with_names_it_may_not_hold_is_refused_whole) {
-    for (const char* bad : {"evil.dll", "plugins/x.dll", "../escape.txt", "d2rloader.exe/inner", "C:/Windows/x.dll", "mods", "D2RCORE.DLL/"}) {
+    for (const char* bad : {"evil.dll", "plugins/x.dll", "../escape.txt", "d2rloader.exe/inner", "C:/Windows/x.dll", "mods", "D2RCORE.DLL/",
+                            "THIRD_PARTY_NOTICES.txt/inner", "licenses/THIRD_PARTY_NOTICES.txt"}) {
         Kit k({{"D2RLoader.exe", kExe}, {"D2RCore.dll", kCore}, {"d2rloader.mpq", kMpq}, {bad, "x"}});
         const auto before = tt::Snapshot(k.sb.game);
         CHECK_ERROR("E_ARCHIVE", k.Run());

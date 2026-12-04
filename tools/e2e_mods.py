@@ -143,7 +143,8 @@ check(mods.get("d2r-vr", {}).get("installed") and mods.get("d2r-pcvr", {}).get("
 check(mods.get("d2r-vr", {}).get("name") == "D2R VR Authentic" and mods.get("d2r-pcvr", {}).get("name") == "D2R VR Unleashed", "...with their display names")
 check(mods.get("d2r-vr", {}).get("source") == "manifest" and mods.get("d2r-pcvr", {}).get("source") == "manifest", "...read from their vrmod-manifest.json")
 check(doc.get("store") == "steam" and doc.get("build"), f"...store {doc.get('store')}, build {doc.get('build')}")
-check(doc.get("d2rloader", {}).get("present") and doc.get("d2rloader", {}).get("reviewed"), "D2RLoader is there and its files are the reviewed 1.3.1-beta ones")
+check(doc.get("d2rloader", {}).get("present") and doc.get("d2rloader", {}).get("reviewed"),
+      f"D2RLoader is there and its files are those of a reviewed release ({doc.get('d2rloader', {}).get('version')}; 1.4.0-beta or 1.3.1-beta)")
 run("mods")
 check(snap(game) == S0, "looking changes nothing")
 

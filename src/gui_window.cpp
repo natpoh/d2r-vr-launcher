@@ -84,7 +84,7 @@ std::wstring NoMnemonic(std::wstring s) {
 }
 
 // StartMod's warnings name files as {game}/D2RLoader.exe and quote hashes: the log gets them with the folder prefix dropped, the message line
-// under the buttons without the bracketed technical detail ("... not the reviewed 1.3.1-beta ones (...hash...). The mods were made for ...").
+// under the buttons without the bracketed technical detail ("... not the reviewed ones (...hash...). The mods were made for ...").
 std::string ForLog(std::string w) {
     const std::string tag = "{game}/";
     for (size_t at; (at = w.find(tag)) != std::string::npos;) w.erase(at, tag.size());

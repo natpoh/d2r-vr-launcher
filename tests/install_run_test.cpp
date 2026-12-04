@@ -507,9 +507,10 @@ TEST(a_test_pin_is_refused_without_the_loopback_switch) {
     const std::vector<PieceOutcome> out = w.Run({Job(Piece::Loader)});
     CHECK(out[0].status == JobStatus::Failed);
     CHECK_EQ(out[0].code, std::string("E_USAGE"));
-    // the built-in plan: the pinned archive of d2rloader.net and the three reviewed files
+    // the built-in plan: the pinned archive of D2RLoader's GitHub release and the three reviewed files
     const LoaderPlan plan = LoaderPlanFor({{"PATH", "x"}}, "");
-    CHECK(Has(plan.pin.url, "https://d2rloader.net/downloads/"));
+    CHECK(Has(plan.pin.url, "https://github.com/D2RLoader/D2RLoader/releases/download/v1.4.0-beta/"));
+    CHECK(plan.pin.hosts == std::vector<std::string>({"github.com", "*.githubusercontent.com"}));
     CHECK_EQ(plan.expected.size(), size_t(3));
     CHECK(!plan.own_expected);
 }
