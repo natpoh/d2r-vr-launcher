@@ -73,14 +73,17 @@ TEST(the_expected_files_are_the_three_reviewed_ones) {
     CHECK_EQ(e[0].rel, std::string("D2RLoader.exe"));
     CHECK_EQ(e[1].rel, std::string("D2RCore.dll"));
     CHECK_EQ(e[2].rel, std::string("d2rloader.mpq"));
-    // 1.4.0-beta's (what the pin installs), then 1.3.1-beta's (a game folder that has it is left as it is)
-    CHECK_EQ(e[0].sha256_any_of[0], std::string("ebca4731f2a9e0115b50efe397b0c4028c40d1f0da9f4d75905c0350ce2d12a5"));
-    CHECK_EQ(e[1].sha256_any_of[0], std::string("ee2ad5b74b4c2bd2bb76b7dbcf3a6c24e7bb5bad005987995655ccd8e4517d2a"));
-    CHECK_EQ(e[2].sha256_any_of[0], std::string("7051907880932fb9dd88a40ee094ed05902bb378fc472cfb785f6da59584b121"));
-    CHECK_EQ(e[0].sha256_any_of[1], std::string("93021dad48533bcfca8a95c69a0cc00cdb9008a3ce6ceba1d04c7aca71985a10"));
-    CHECK_EQ(e[1].sha256_any_of[1], std::string("2a868d013d2e0830bd2d9e04b918b19e46a73cf726c833e70d089b948fdeb5a2"));
-    CHECK_EQ(e[2].sha256_any_of[1], std::string("1f02aa4e3179cb8a8417125160aa3ef18003ea81ee1a4f54e0a76fd3f22d933b"));
-    for (const ExpectedFile& f : e) CHECK_EQ(f.sha256_any_of.size(), size_t(2));
+    // 1.4.1-beta's (what the pin installs), then 1.4.0-beta's and 1.3.1-beta's (a game folder that has them is left as it is)
+    CHECK_EQ(e[0].sha256_any_of[0], std::string("d8d59687b0a10a477764362e76f14f417bbce6d837bdbbcf51d5488c2fb98330"));
+    CHECK_EQ(e[1].sha256_any_of[0], std::string("2d6a9b406ebc3d10f8e7e07e248406274c2fce5a04a0118a0e97f4ed14fd3ec9"));
+    CHECK_EQ(e[2].sha256_any_of[0], std::string("899d6cec1791a97d94997203b4c20afb7b94194a9dc0f2c4540914710668e882"));
+    CHECK_EQ(e[0].sha256_any_of[1], std::string("ebca4731f2a9e0115b50efe397b0c4028c40d1f0da9f4d75905c0350ce2d12a5"));
+    CHECK_EQ(e[1].sha256_any_of[1], std::string("ee2ad5b74b4c2bd2bb76b7dbcf3a6c24e7bb5bad005987995655ccd8e4517d2a"));
+    CHECK_EQ(e[2].sha256_any_of[1], std::string("7051907880932fb9dd88a40ee094ed05902bb378fc472cfb785f6da59584b121"));
+    CHECK_EQ(e[0].sha256_any_of[2], std::string("93021dad48533bcfca8a95c69a0cc00cdb9008a3ce6ceba1d04c7aca71985a10"));
+    CHECK_EQ(e[1].sha256_any_of[2], std::string("2a868d013d2e0830bd2d9e04b918b19e46a73cf726c833e70d089b948fdeb5a2"));
+    CHECK_EQ(e[2].sha256_any_of[2], std::string("1f02aa4e3179cb8a8417125160aa3ef18003ea81ee1a4f54e0a76fd3f22d933b"));
+    for (const ExpectedFile& f : e) CHECK_EQ(f.sha256_any_of.size(), size_t(3));
 }
 
 TEST(the_1_4_0_archive_layout_installs_its_licence_notices_too) {

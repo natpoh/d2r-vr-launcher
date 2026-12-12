@@ -293,7 +293,7 @@ TEST(unleashed_is_started_with_dash_mod_and_its_steam_environment) {
     CHECK(o.started);
     CHECK(!o.warnings.empty());                // the sandbox's D2RLoader is not the reviewed one
     CHECK(std::find(o.warnings.begin(), o.warnings.end(),
-                    "D2RLoader's files are not the reviewed ones. The mods were made for D2RLoader 1.4.0-beta or 1.3.1-beta.") != o.warnings.end());
+                    "D2RLoader's files are not the reviewed ones. The mods were made for D2RLoader 1.4.1-beta or 1.4.0-beta or 1.3.1-beta.") != o.warnings.end());
     CHECK_EQ(rec.started.size(), size_t(1));
     const LaunchPlan& p = rec.started[0];
     CHECK(EndsWith(p.exe, "D2RLoader.exe"));

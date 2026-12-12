@@ -38,6 +38,8 @@ Pin TestPin() {
     return p;
 }
 
+const char* k141[] = {"d8d59687b0a10a477764362e76f14f417bbce6d837bdbbcf51d5488c2fb98330", "2d6a9b406ebc3d10f8e7e07e248406274c2fce5a04a0118a0e97f4ed14fd3ec9",
+                      "899d6cec1791a97d94997203b4c20afb7b94194a9dc0f2c4540914710668e882"};
 const char* k140[] = {"ebca4731f2a9e0115b50efe397b0c4028c40d1f0da9f4d75905c0350ce2d12a5", "ee2ad5b74b4c2bd2bb76b7dbcf3a6c24e7bb5bad005987995655ccd8e4517d2a",
                       "7051907880932fb9dd88a40ee094ed05902bb378fc472cfb785f6da59584b121"};
 const char* k131[] = {"93021dad48533bcfca8a95c69a0cc00cdb9008a3ce6ceba1d04c7aca71985a10", "2a868d013d2e0830bd2d9e04b918b19e46a73cf726c833e70d089b948fdeb5a2",
@@ -60,35 +62,41 @@ std::string Slurp(const fs::path& p) {
 
 TEST(the_reviewed_d2rloader_archive) {
     const Pin& pin = D2RLoaderPin();
-    CHECK_EQ(pin.version, std::string("1.4.0-beta"));
+    CHECK_EQ(pin.version, std::string("1.4.1-beta"));
     CHECK_EQ(pin.sha256.size(), size_t(1));
-    CHECK(HashAccepted(pin.sha256, "a4f45cbf28b597874e802019162bb19b1a6d40336761a4c3bf6b0ce9d64c0c95"));
-    CHECK(HashAccepted(pin.sha256, "A4F45CBF28B597874E802019162BB19B1A6D40336761A4C3BF6B0CE9D64C0C95"));     // case does not matter
-    CHECK(!HashAccepted(pin.sha256, "a4f45cbf28b597874e802019162bb19b1a6d40336761a4c3bf6b0ce9d64c0c96"));    // one digit off
+    CHECK(HashAccepted(pin.sha256, "7c7bae39ca2be7a24afe8e968bbf6166c0e6c9152c9d68d8718988d9e4a3b03b"));
+    CHECK(HashAccepted(pin.sha256, "7C7BAE39CA2BE7A24AFE8E968BBF6166C0E6C9152C9D68D8718988D9E4A3B03B"));     // case does not matter
+    CHECK(!HashAccepted(pin.sha256, "7c7bae39ca2be7a24afe8e968bbf6166c0e6c9152c9d68d8718988d9e4a3b03c"));    // one digit off
+    CHECK(!HashAccepted(pin.sha256, "a4f45cbf28b597874e802019162bb19b1a6d40336761a4c3bf6b0ce9d64c0c95"));    // 1.4.0-beta's ZIP is not this pin's
     CHECK(!HashAccepted(pin.sha256, "f7bf0287398890b09bcc68b576327e727304bd88f7be80160f9676e8bd6871e2"));    // 1.3.1-beta's ZIPs are not this pin's
     CHECK(!HashAccepted(pin.sha256, "9286c6b5bff7f1043658411dbea305faa9698b6a455e6441668fc6d02c22aad7"));
     CHECK(!HashAccepted(pin.sha256, ""));
-    CHECK(!HashAccepted(pin.sha256, "a4f4"));
+    CHECK(!HashAccepted(pin.sha256, "7c7b"));
     CHECK(!HashAccepted(pin.sha256, std::string(64, '0')));
     // the GitHub release itself (d2rloader.net's names follow whatever release is current), and the servers its redirect goes through
-    CHECK_EQ(pin.url, std::string("https://github.com/D2RLoader/D2RLoader/releases/download/v1.4.0-beta/D2RLoader-1.4.0-beta.zip"));
-    CHECK_EQ(pin.file, std::string("D2RLoader-1.4.0-beta.zip"));
+    CHECK_EQ(pin.url, std::string("https://github.com/D2RLoader/D2RLoader/releases/download/v1.4.1-beta/D2RLoader-1.4.1-beta.zip"));
+    CHECK_EQ(pin.file, std::string("D2RLoader-1.4.1-beta.zip"));
     CHECK(pin.hosts == std::vector<std::string>({"github.com", "*.githubusercontent.com"}));
     for (const std::string& h : pin.sha256) CHECK(IsSha256Hex(h));
 }
 
-TEST(the_reviewed_releases_are_1_4_0_and_1_3_1) {
+TEST(the_reviewed_releases_are_1_4_1_1_4_0_and_1_3_1) {
     const std::vector<LoaderRelease>& r = ReviewedLoaders();
-    REQUIRE(r.size() == 2);
+    REQUIRE(r.size() == 3);
     CHECK_EQ(r[0].version, D2RLoaderPin().version);                  // the pin's own first
-    CHECK_EQ(r[1].version, std::string("1.3.1-beta"));
-    CHECK(r[0].sha256 == Hashes(k140));
-    CHECK(r[1].sha256 == Hashes(k131));
-    CHECK_EQ(ReviewedLoaderVersions(), std::string("1.4.0-beta or 1.3.1-beta"));
+    CHECK_EQ(r[1].version, std::string("1.4.0-beta"));
+    CHECK_EQ(r[2].version, std::string("1.3.1-beta"));
+    CHECK(r[0].sha256 == Hashes(k141));
+    CHECK(r[1].sha256 == Hashes(k140));
+    CHECK(r[2].sha256 == Hashes(k131));
+    CHECK_EQ(ReviewedLoaderVersions(), std::string("1.4.1-beta or 1.4.0-beta or 1.3.1-beta"));
 }
 
 TEST(a_release_is_named_only_by_all_of_its_files) {
-    const LoaderRelease* r = ReviewedLoaderOf(Hashes(k140));
+    const LoaderRelease* r = ReviewedLoaderOf(Hashes(k141));
+    REQUIRE(r != nullptr);
+    CHECK_EQ(r->version, std::string("1.4.1-beta"));
+    r = ReviewedLoaderOf(Hashes(k140));
     REQUIRE(r != nullptr);
     CHECK_EQ(r->version, std::string("1.4.0-beta"));
     r = ReviewedLoaderOf(Hashes(k131));
@@ -97,7 +105,7 @@ TEST(a_release_is_named_only_by_all_of_its_files) {
     std::map<std::string, std::string> upper = Hashes(k131);
     for (auto& kv : upper)
         for (char& c : kv.second) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    CHECK(ReviewedLoaderOf(upper) == &ReviewedLoaders()[1]);          // case does not matter
+    CHECK(ReviewedLoaderOf(upper) == &ReviewedLoaders()[2]);          // case does not matter
     std::map<std::string, std::string> mixed = Hashes(k140);
     mixed["D2RCore.dll"] = k131[1];
     CHECK(ReviewedLoaderOf(mixed) == nullptr);                       // two releases mixed: neither

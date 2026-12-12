@@ -7,12 +7,12 @@ namespace vrml {
 const Pin& D2RLoaderPin() {
     static const Pin pin = {
         "d2rloader",
-        "1.4.0-beta",
+        "1.4.1-beta",
         // installer/D2R_VR_Setup.iss (D2RLoaderZipUrl); d2r-pcvr's LOADER_URL is d2rloader.net's name for the same file
-        "https://github.com/D2RLoader/D2RLoader/releases/download/v1.4.0-beta/D2RLoader-1.4.0-beta.zip",
-        "D2RLoader-1.4.0-beta.zip",
-        // installer/D2R_VR_Setup.iss (D2RLoaderSha256), d2r-pcvr steamvr/install.py (LOADER_HASHES): 47,570,000 bytes, GitHub's own digest
-        {"a4f45cbf28b597874e802019162bb19b1a6d40336761a4c3bf6b0ce9d64c0c95"},
+        "https://github.com/D2RLoader/D2RLoader/releases/download/v1.4.1-beta/D2RLoader-1.4.1-beta.zip",
+        "D2RLoader-1.4.1-beta.zip",
+        // installer/D2R_VR_Setup.iss (D2RLoaderSha256), d2r-pcvr steamvr/install.py (LOADER_HASHES): 47,659,910 bytes, GitHub's own digest
+        {"7c7bae39ca2be7a24afe8e968bbf6166c0e6c9152c9d68d8718988d9e4a3b03b"},
         {"github.com", "*.githubusercontent.com"},
     };
     return pin;
@@ -20,6 +20,11 @@ const Pin& D2RLoaderPin() {
 
 const std::vector<LoaderRelease>& ReviewedLoaders() {
     static const std::vector<LoaderRelease> releases = {
+        // installer/launcher/vrmod-manifest.template.json (requires[d2rloader]), d2r-pcvr's steamvr/evidence/2026-12-08-loader-1.4.1.json (payloads)
+        {"1.4.1-beta",
+         {{"D2RLoader.exe", "d8d59687b0a10a477764362e76f14f417bbce6d837bdbbcf51d5488c2fb98330"},
+          {"D2RCore.dll", "2d6a9b406ebc3d10f8e7e07e248406274c2fce5a04a0118a0e97f4ed14fd3ec9"},
+          {"d2rloader.mpq", "899d6cec1791a97d94997203b4c20afb7b94194a9dc0f2c4540914710668e882"}}},
         // installer/launcher/vrmod-manifest.template.json (requires[d2rloader]), d2r-pcvr's steamvr/evidence/2026-12-03-loader-1.4.0.json (payloads)
         {"1.4.0-beta",
          {{"D2RLoader.exe", "ebca4731f2a9e0115b50efe397b0c4028c40d1f0da9f4d75905c0350ce2d12a5"},

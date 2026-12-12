@@ -19,33 +19,34 @@ namespace vrml {
 
 struct Pin {
     std::string id;                       // "d2rloader"
-    std::string version;                  // "1.4.0-beta"
+    std::string version;                  // "1.4.1-beta"
     std::string url;
     std::string file;                     // the cache file name
     std::vector<std::string> sha256;      // every reviewed archive hash
     std::vector<std::string> hosts;       // the servers the download may go through, redirects included (empty: a test's loopback server only)
 };
 
-// D2RLoader 1.4.0-beta: the ZIP of D2RLoader's GitHub release v1.4.0-beta, the file D2R VR's Setup fetches and whose hash d2r-pcvr's
-// install.py pins too. On 2026-12-02 upstream took every earlier release down, 1.3.1-beta included: its address on d2rloader.net now
+// D2RLoader 1.4.1-beta: the ZIP of D2RLoader's GitHub release v1.4.1-beta, the file D2R VR's Setup fetches (since 0.232) and whose hash
+// d2r-pcvr's install.py pins too (Unleashed 0.4.1 needs it). On 2026-12-02 upstream took every earlier release down, 1.3.1-beta included: its address on d2rloader.net now
 // hands out 1.4.0-beta, so the names there follow whatever release is current. The GitHub release is asked instead (it answers with a
 // redirect to GitHub's file server); any other file is refused.
 const Pin& D2RLoaderPin();
 
-// The D2RLoader releases whose files count as reviewed in a game folder, newest first: the pinned 1.4.0-beta, and 1.3.1-beta, the
-// release both mods were made for before it. 1.3.1-beta cannot be downloaded any more, but a game folder that has it is left as it is:
+// The D2RLoader releases whose files count as reviewed in a game folder, newest first: the pinned 1.4.1-beta, 1.4.0-beta (the pin of
+// launcher 0.3.8's first build) and 1.3.1-beta, the release both mods were made for before them. A folder with 1.4.0-beta is left as
+// it is too. 1.3.1-beta cannot be downloaded any more, but a game folder that has it is left as it is:
 // moving to 1.4.0-beta is the player's choice (once 1.4.0-beta has saved a character, 1.3.1-beta cannot read it). Each with the SHA-256
 // of D2RLoader.exe, D2RCore.dll and d2rloader.mpq as unpacked from its reviewed ZIP; the built-in manifests' requires[d2rloader] accept
 // exactly these (tests/deps_test.cpp).
 struct LoaderRelease {
-    std::string version;                            // "1.4.0-beta"
+    std::string version;                            // "1.4.1-beta"
     std::map<std::string, std::string> sha256;      // the game-relative file ("D2RLoader.exe") -> its SHA-256
 };
 const std::vector<LoaderRelease>& ReviewedLoaders();
 // The reviewed release ALL of whose files have these hashes (keyed like LoaderRelease::sha256); null when there is none: a file missing
 // or another one, or the files of two releases mixed.
 const LoaderRelease* ReviewedLoaderOf(const std::map<std::string, std::string>& sha256);
-// The reviewed versions for a sentence: "1.4.0-beta or 1.3.1-beta".
+// The reviewed versions for a sentence: "1.4.1-beta or 1.4.0-beta or 1.3.1-beta".
 std::string ReviewedLoaderVersions();
 
 bool HashAccepted(const std::vector<std::string>& accepted, const std::string& hex);   // case-insensitive
