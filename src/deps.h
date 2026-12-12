@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -18,15 +19,34 @@ namespace vrml {
 
 struct Pin {
     std::string id;                       // "d2rloader"
-    std::string version;                  // "1.3.1-beta"
+    std::string version;                  // "1.4.0-beta"
     std::string url;
     std::string file;                     // the cache file name
-    std::vector<std::string> sha256;      // every reviewed archive hash (current + historical)
+    std::vector<std::string> sha256;      // every reviewed archive hash
+    std::vector<std::string> hosts;       // the servers the download may go through, redirects included (empty: a test's loopback server only)
 };
 
-// D2RLoader 1.3.1-beta as D2R VR's installer and settings program and d2r-pcvr's install.py all pin it. The author repacked the
-// ZIP under the same name on 2026-10-13 (same payload bytes, new archive hash): both hashes are accepted, any other file is not.
+// D2RLoader 1.4.0-beta: the ZIP of D2RLoader's GitHub release v1.4.0-beta, the file D2R VR's Setup fetches and whose hash d2r-pcvr's
+// install.py pins too. On 2026-12-02 upstream took every earlier release down, 1.3.1-beta included: its address on d2rloader.net now
+// hands out 1.4.0-beta, so the names there follow whatever release is current. The GitHub release is asked instead (it answers with a
+// redirect to GitHub's file server); any other file is refused.
 const Pin& D2RLoaderPin();
+
+// The D2RLoader releases whose files count as reviewed in a game folder, newest first: the pinned 1.4.0-beta, and 1.3.1-beta, the
+// release both mods were made for before it. 1.3.1-beta cannot be downloaded any more, but a game folder that has it is left as it is:
+// moving to 1.4.0-beta is the player's choice (once 1.4.0-beta has saved a character, 1.3.1-beta cannot read it). Each with the SHA-256
+// of D2RLoader.exe, D2RCore.dll and d2rloader.mpq as unpacked from its reviewed ZIP; the built-in manifests' requires[d2rloader] accept
+// exactly these (tests/deps_test.cpp).
+struct LoaderRelease {
+    std::string version;                            // "1.4.0-beta"
+    std::map<std::string, std::string> sha256;      // the game-relative file ("D2RLoader.exe") -> its SHA-256
+};
+const std::vector<LoaderRelease>& ReviewedLoaders();
+// The reviewed release ALL of whose files have these hashes (keyed like LoaderRelease::sha256); null when there is none: a file missing
+// or another one, or the files of two releases mixed.
+const LoaderRelease* ReviewedLoaderOf(const std::map<std::string, std::string>& sha256);
+// The reviewed versions for a sentence: "1.4.0-beta or 1.3.1-beta".
+std::string ReviewedLoaderVersions();
 
 bool HashAccepted(const std::vector<std::string>& accepted, const std::string& hex);   // case-insensitive
 
@@ -65,6 +85,7 @@ struct RequirementResult {
     bool optional = false;
     bool ok = true;
     std::vector<std::string> problems;
+    std::map<std::string, std::string> sha256;     // the game-relative file -> its SHA-256, for every file that was there and hashed
 };
 // Checks every requirement's files (presence, and the hash when the manifest lists some) in `game`.
 std::vector<RequirementResult> CheckRequirements(const Manifest& m, const fs::path& game);

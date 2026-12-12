@@ -122,7 +122,7 @@ int InstallLoader(const InstallCliArgs& a, std::ostream& out, std::ostream& err,
     const std::string testHost = TestHost(env);
 
     HttpOptions ho;
-    ho.allow_hosts = {"d2rloader.net"};
+    ho.allow_hosts = pin.hosts;
     ho.max_bytes = kLoaderZipMax;
     ho.allow_http_host = testHost;
     HttpDownloader own(ho);
@@ -215,7 +215,8 @@ int InstallLoader(const InstallCliArgs& a, std::ostream& out, std::ostream& err,
         return 0;
     }
     if (r.already_installed) {
-        out << "D2RLoader " << pin.version << " is already installed in " << U(game) << " (the reviewed files are there). Nothing was downloaded or changed.\n";
+        out << "D2RLoader " << (r.version.empty() ? std::string() : r.version + " ") << "is already installed in " << U(game)
+            << " (the reviewed files are there). Nothing was downloaded or changed.\n";
         return 0;
     }
     out << "D2RLoader " << pin.version << " installed in " << U(game) << " (" << (r.downloaded ? "downloaded" : "from the cache") << ")\n";

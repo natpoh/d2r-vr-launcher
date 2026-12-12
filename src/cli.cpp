@@ -233,7 +233,8 @@ int RunCli(const std::vector<std::string>& args, std::ostream& out, std::ostream
                 return 0;
             }
             out << "game   " << U(game) << "  (" << (gi.store.empty() ? "store unknown" : gi.store) << ", build " << (gi.build.empty() ? "unknown" : gi.build) << ")\n";
-            out << "loader " << (loader.present ? (loader.reviewed ? "D2RLoader " + loader.version + " (reviewed files)" : std::string("D2RLoader present, files not the reviewed 1.3.1-beta ones")) : std::string("D2RLoader.exe is missing")) << "\n";
+            const std::string loaderName = loader.version.empty() ? std::string("D2RLoader") : "D2RLoader " + loader.version;
+            out << "loader " << (loader.present ? (loader.reviewed ? loaderName + " (reviewed files)" : "D2RLoader present, files not those of a reviewed release (" + ReviewedLoaderVersions() + ")") : std::string("D2RLoader.exe is missing")) << "\n";
             for (const ModEntry& e : mods) {
                 // an installed mod shows the version found in its folder (never the built-in profile's), and where it was read from when that is not its manifest
                 std::string have = e.installed ? (e.found_version.empty() ? "version unknown  " : e.found_version + (e.found_from == "manifest" ? "" : " (" + e.found_from + ")") + "  ") : "";

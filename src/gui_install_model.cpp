@@ -261,7 +261,7 @@ std::vector<InstallRow> InstallModel::Rows() const {
                 r.action_enabled = can_act;
             }
             r.latest = pin_version_ + " (pinned)";
-            r.source = "d2rloader.net, hash pinned in the launcher";
+            r.source = "GitHub release of D2RLoader, hash pinned in the launcher";
             r.how = "Unpacked by the launcher itself, no wizard; files it replaces are backed up first.";
             const bool forced = d.checked && NeedsLoader() && AnyModTicked();
             if (forced && LoaderMissing()) {

@@ -268,6 +268,7 @@ TEST(a_start_refuses_when_it_must_and_says_why) {
     RemoveQuiet(sb.game / "D2RLoader.exe");
     o = StartMod(req, sb.probe, rec, {}, roots);
     CHECK_EQ(o.code, std::string("E_LOADER_MISSING"));
+    CHECK_EQ(o.message, std::string("D2RLoader.exe is not in the game folder. The mods run only under D2RLoader."));
     // not a game folder
     req.game = sb.root / "nowhere";
     o = StartMod(req, sb.probe, rec, {}, roots);
@@ -291,6 +292,8 @@ TEST(unleashed_is_started_with_dash_mod_and_its_steam_environment) {
     CHECK_EQ(o.code, std::string(""));
     CHECK(o.started);
     CHECK(!o.warnings.empty());                // the sandbox's D2RLoader is not the reviewed one
+    CHECK(std::find(o.warnings.begin(), o.warnings.end(),
+                    "D2RLoader's files are not the reviewed ones. The mods were made for D2RLoader 1.4.0-beta or 1.3.1-beta.") != o.warnings.end());
     CHECK_EQ(rec.started.size(), size_t(1));
     const LaunchPlan& p = rec.started[0];
     CHECK(EndsWith(p.exe, "D2RLoader.exe"));

@@ -7,7 +7,7 @@
 VRML_MANIFEST_TEST; else a build*/ folder next to this one is searched) is the launcher's C++ validator, `manifest_test --validate FILE...`.
 Without a clone the test prints SKIPPED and passes; --require-all turns every skip into a failure.
 
-It checks, at the commit the committed example says it was made from (x-source.commit):
+It checks, at the commit the committed example says it was made from (x-source.commit; its D2RLoader requirement at x-source.d2rloader.commit):
   1. tools/make_pcvr_vrmod_manifest.py writes exactly examples/d2rloader-mods/d2r-pcvr/vrmod-manifest.json and, with --for-kit, exactly the kit's
      copy (the same without install_help, which launchers before 0.3.5 do not know);
   2. that file passes the JSON Schema (tools/check_schema.py's validator) and `manifest_test --validate`;
@@ -63,14 +63,14 @@ def load(path, name):
     return module
 
 
-def git_show(c, path):
-    p = subprocess.run(["git", "-C", str(c.clone), "show", f"{c.commit}:{path}"], capture_output=True)
+def git_show(c, path, commit=None):
+    p = subprocess.run(["git", "-C", str(c.clone), "show", f"{commit or c.commit}:{path}"], capture_output=True)
     assert p.returncode == 0, f"git show {path}: {p.stderr.decode('utf-8', 'replace').strip()}"
     return p.stdout
 
 
-def shown(c, path):
-    return norm(git_show(c, path).decode("utf-8-sig"))
+def shown(c, path, commit=None):
+    return norm(git_show(c, path, commit).decode("utf-8-sig"))
 
 
 class Ctx:
@@ -93,7 +93,14 @@ def test_the_generator_writes_the_committed_example_and_the_kit_copy(c):
     assert read(kit) == read(KIT / "vrmod-manifest.json"), "the kit's vrmod-manifest.json is not what the generator makes with --for-kit: run it again"
     builtin, proposed = json.loads(got), json.loads(read(kit))
     assert "install_help" not in proposed and builtin.pop("install_help")
-    assert builtin == proposed, "the kit's copy differs from the built-in profile in more than install_help"
+    # D2RLoader: the kit keeps the 1.3.1-beta his files at the commit pin; the built-in profile names the release his Setup pins now
+    # (x-source.d2rloader) and keeps the 1.3.1-beta file hashes after its own
+    old, new = proposed.pop("requires"), builtin.pop("requires")
+    assert [f["sha256_any_of"] for f in old[0]["files"]] == [f["sha256_any_of"][1:] for f in new[0]["files"]]
+    assert "d2rloader" not in proposed["x-source"] and builtin["x-source"].pop("d2rloader")["commit"]
+    for m in (builtin, proposed):
+        m["x-unverified"].pop("requires[0].files")
+    assert builtin == proposed, "the kit's copy differs from the built-in profile in more than install_help and the D2RLoader release"
 
 
 def test_the_manifest_passes_the_schema_and_the_cpp_validator(c):
@@ -131,17 +138,26 @@ def test_the_values_are_the_ones_in_his_files(c):
     games = shown(c, "steamvr/game_install.py")
     assert m["game"]["builds"] == [re.search(r"^STEAM_VERSION = '([^']+)'", games, re.M).group(1),
                                    re.search(r"^BATTLENET_VERSION = '([^']+)'", games, re.M).group(1)]
+    req = m["requires"][0]
+    # D2RLoader: the release his Setup pins now (install.py and its evidence file at x-source.d2rloader.commit), then the 1.3.1-beta files
+    # of the release the example was made from (his two archive hashes then, and that evidence file)
+    now = m["x-source"]["d2rloader"]["commit"]
+    install_now = shown(c, "steamvr/install.py", now)
+    archives_now = re.findall(r"'([0-9a-f]{64})'", re.search(r"LOADER_HASHES = \((.*?)\n\)", install_now, re.S).group(1))
+    assert req["version"] == re.search(r"^LOADER_VERSION = '([^']+)'", install_now, re.M).group(1) == "1.4.0-beta"
+    assert req["x-archive"]["sha256_any_of"] == archives_now and len(archives_now) == 1
+    evidence_now = json.loads(shown(c, "steamvr/evidence/2026-12-03-loader-1.4.0.json", now))
+    now_by_name = {p["name"].lower(): p["sha256"] for p in evidence_now["payloads"]}
     install = shown(c, "steamvr/install.py")
     archives = re.findall(r"'([0-9a-f]{64})'", re.search(r"LOADER_HASHES = \((.*?)\n\)", install, re.S).group(1))
-    req = m["requires"][0]
-    assert req["x-archive"]["sha256_any_of"] == archives and len(archives) == 2
     evidence = json.loads(shown(c, "steamvr/evidence/2026-10-13-loader-archive-repack.json"))
+    assert set(archives) == {evidence["archives"][k]["sha256"] for k in ("historical", "current")} and len(archives) == 2
     by_name = {p["name"].lower(): p["sha256"] for p in evidence["identical_payloads"]}
-    assert {Path(f["path"]).name.lower(): f["sha256_any_of"][0] for f in req["files"]} == \
-        {k: by_name[k] for k in ("d2rloader.exe", "d2rcore.dll", "d2rloader.mpq")}
-    # the three hashes are also the ones the contract and the other example (D2R VR) name
+    assert {Path(f["path"]).name.lower(): f["sha256_any_of"] for f in req["files"]} == \
+        {k: [now_by_name[k], by_name[k]] for k in ("d2rloader.exe", "d2rcore.dll", "d2rloader.mpq")}
+    # the hashes are also the ones the contract and the other example (D2R VR) name
     other = json.loads(read(EXAMPLE.parent.parent / "d2r-vr" / "vrmod-manifest.json"))
-    assert other["requires"][0]["files"] == req["files"], "the two examples disagree about D2RLoader 1.3.1-beta"
+    assert other["requires"][0]["files"] == req["files"], "the two examples disagree about D2RLoader"
     launch = shown(c, "steamvr/launch_windows.py")
     steam_id = re.search(r"= environment\['SteamGameId'\] = '(\d+)'", launch).group(1)
     env = m["launch"]["options"][0]["env"]
@@ -173,6 +189,7 @@ def test_the_generator_stops_when_his_files_change(c):
 
     assert make(t) == json.loads(read(EXAMPLE))
     first_archive = re.search(r"'([0-9a-f]{64})'", t["install"]).group(1)
+    archive_now = re.search(r"'([0-9a-f]{64})'", t["loader_install"]).group(1)
     version = re.search(r'ModVersion "([^"]+)"', t["iss"]).group(1)
     cases = [
         ("launch", "'-mod', MOD", "'-m', MOD"),                                                    # the loader is no longer started with -mod
@@ -189,6 +206,9 @@ def test_the_generator_stops_when_his_files_change(c):
         ("install", "'d2rloader.exe')", "'d2rloader.exe', 'other.exe')"),                          # a process the manifest does not know
         ("install", first_archive, "0" * 64),                                                      # install.py and the evidence file disagree
         ("evidence", '"name": "d2rloader.mpq"', '"name": "d2rloader2.mpq"'),                       # no hash for a file the manifest pins
+        ("loader_install", "LOADER_VERSION = '1.4.0-beta'", "LOADER_VERSION = '1.4.1-beta'"),     # install.py now and its evidence file disagree on the address
+        ("loader_install", archive_now, "0" * 64),                                                 # ... and on the archive
+        ("loader_evidence", '"name": "D2RCore.dll"', '"name": "D2RCore2.dll"'),                    # no 1.4.0-beta hash for a file the manifest pins
         ("identity", "MOD_DIR = Path('mods') / MOD_NAME", "MOD_DIR = Path('plugins') / MOD_NAME"),  # the mod folder moved
         ("license", "MIT License", "Apache License"),
     ]

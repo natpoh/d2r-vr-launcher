@@ -93,7 +93,7 @@ public:
     const LoaderStatus& loader() const { return loader_; }
     bool loader_hashed() const { return loader_hashed_; }
     void SetLoaderStatus(const LoaderStatus& st);            // the result of the hashing the window does off the UI thread
-    std::string GameLine(Tone* tone) const;                  // "Steam edition - build 3.3.93787 - D2RLoader 1.3.1-beta (reviewed files)"
+    std::string GameLine(Tone* tone) const;                  // "Steam edition - build 3.3.93787 - D2RLoader 1.4.0-beta (reviewed files)"
 
     // ---- the mods of the chosen game
     const std::vector<ModEntry>& mods() const { return mods_; }

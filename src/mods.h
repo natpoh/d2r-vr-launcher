@@ -4,7 +4,7 @@
 // moves no files. This header is everything the window (gui_main.cpp) and the command line need:
 //   FindGames / DescribeGame   which game folders there are (Steam, Battle.net, the one the player picked) and what store/build each is
 //   DiscoverMods               the mods of one game: the VR mods the launcher knows (installed or not) and every other D2RLoader mod
-//   CheckLoader                is D2RLoader there and are its files the reviewed 1.3.1-beta ones
+//   CheckLoader                is D2RLoader there and are its files those of a reviewed release (1.4.0-beta, or 1.3.1-beta from before it)
 //   ListRuntimes               the OpenXR runtimes a start can use (chosen per start, never changed system-wide)
 //   GameStartedOnce            has the plain game been started on this PC (its Settings.json in Saved Games)
 //   StartMod                   all the checks of a start, then the process
@@ -47,8 +47,8 @@ std::vector<GameInstall> FindGames(const GameRoots& roots);
 // ---- D2RLoader
 struct LoaderStatus {
     bool present = false;                      // D2RLoader.exe is in the game folder
-    bool reviewed = false;                     // D2RLoader.exe, D2RCore.dll and d2rloader.mpq are the reviewed 1.3.1-beta files
-    std::string version;                       // "1.3.1-beta" when reviewed (or what its log says), else ""
+    bool reviewed = false;                     // D2RLoader.exe, D2RCore.dll and d2rloader.mpq are reviewed files (deps.h ReviewedLoaders: 1.4.0-beta, 1.3.1-beta)
+    std::string version;                       // the reviewed release they are ("1.4.0-beta", "1.3.1-beta"), else what its log says, else ""
     std::vector<std::string> notes;            // what is wrong, in words
 };
 // Hashes the three files (~50 MB) only when `hash` is true; otherwise only the presence is checked.

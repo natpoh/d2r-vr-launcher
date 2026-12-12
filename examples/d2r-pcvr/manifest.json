@@ -28,9 +28,9 @@
   "requires": [
     {
       "id": "d2rloader",
-      "version": "1.3.1-beta",
+      "version": "1.4.0-beta",
       "provider": "launcher",
-      "note": "His installer downloads and verifies it today (steamvr/install.py, LOADER_HASHES = the same two hashes); in the shared design the launcher does. The three file hashes are the ones measured for D2R VR's example; they are the same bytes."
+      "note": "His installer downloads and verifies it today (steamvr/install.py, LOADER_HASHES = the archive hash in deps.cpp); in the shared design the launcher does. The file hashes are the ones in D2R VR's example; they are the same bytes."
     },
     {
       "id": "reshade",

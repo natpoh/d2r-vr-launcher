@@ -126,10 +126,9 @@ TEST(a_dry_run_of_the_loader_says_what_it_would_do_and_does_nothing) {
     const auto before = tt::Snapshot(w.sb.game);
     Run r = w.Cli({"install", "loader", "--dry-run"});
     CHECK_EQ(r.code, 0);
-    CHECK(Has(r.out, "https://d2rloader.net/downloads/D2RLoader-1.3.1-beta.zip"));
-    CHECK(Has(r.out, "f7bf0287398890b09bcc68b576327e727304bd88f7be80160f9676e8bd6871e2"));
-    CHECK(Has(r.out, "9286c6b5bff7f1043658411dbea305faa9698b6a455e6441668fc6d02c22aad7"));
-    CHECK(Has(r.out, "D2RLoader.exe  93021dad"));
+    CHECK(Has(r.out, "https://github.com/D2RLoader/D2RLoader/releases/download/v1.4.0-beta/D2RLoader-1.4.0-beta.zip"));
+    CHECK(Has(r.out, "a4f45cbf28b597874e802019162bb19b1a6d40336761a4c3bf6b0ce9d64c0c95"));
+    CHECK(Has(r.out, "D2RLoader.exe  ebca4731"));
     CHECK(Has(r.out, "needs admin"));
     CHECK(Has(r.out, "d2rloader.toml"));
     CHECK_EQ(w.dl.calls, 0);
@@ -138,7 +137,8 @@ TEST(a_dry_run_of_the_loader_says_what_it_would_do_and_does_nothing) {
     CHECK_EQ(r.code, 0);
     const Json j = Json::Parse(r.out);
     CHECK(j.get_bool("dry_run"));
-    CHECK_EQ(j.find("archive_sha256_any_of")->items().size(), size_t(2));
+    CHECK_EQ(j.find("archive_sha256_any_of")->items().size(), size_t(1));
+    CHECK_EQ(j.get_string("version"), std::string("1.4.0-beta"));
     CHECK(!j.get_bool("needs_admin"));                  // the sandbox can be written
     // a dry run refuses what the real run would
     w.sb.probe.Start("D2R.exe");

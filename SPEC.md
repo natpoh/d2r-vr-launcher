@@ -127,7 +127,7 @@ All swap paths must be under `{game}/`; no `..`, no drive, no `:` stream, no nam
 * **`examples/d2r-vr/manifest.json`** — D2R VR 0.165.0: plugin `d2rl-vrcam.dll`, `D2R_VR_Settings.exe`, `D2R_DepthFog.fx`, the sky pictures (24 common
   + 12 ceilings only this mod has), `FlatVR_DepthProvider.addon64` and `FlatVR_Keepalive.addonfx` (VR, optional), `d2r_vr.ini` / `ReShade.ini` /
   `ReShadePreset.ini` as `config`; BodyWalk's Game Link plugin, profile and manifest and the portable BodyWalk as `external`;
-  requires D2RLoader 1.3.1-beta (file hashes measured on the development machine's installed copy), game build 3.3.93787; launch `--start`.
+  requires D2RLoader 1.4.0-beta or 1.3.1-beta (the file hashes of both), game build 3.3.93787; launch `--start`.
 * **`examples/d2r-pcvr/manifest.json`** — D2R PCVR 0.3.13 **from his installer** (`install.py`, `launch_windows.py`, `setup_native.py`): plugin,
   `openxr_loader.dll` **beside the exe**, shader, sky pictures (both places), `d2r_vr.ini` / `ReShade.ini` / `D2R_Frame_ReShade.ini` as `config`,
   caches as `generated`, Steam launch options and shortcuts, video settings and his helper folder as `external`; launch through `D2RLoader.exe`
@@ -274,18 +274,22 @@ not learn BodyWalk. The runtime the player picked reaches it as `XR_RUNTIME_JSON
 
 ## 8. Dependencies: D2RLoader
 
-`deps.h`: `Pin{id, version, url, file, sha256[]}`; `D2RLoaderPin()` = `https://d2rloader.net/downloads/D2RLoader-1.3.1-beta.zip` with **two** accepted archive hashes —
-`f7bf0287…71e2` (current) and `9286c6b5…aad7` (before the author's repack of 2026-10-13: same payload bytes, new archive hash). Both mods' installers carry exactly these two; a test reads
-`installer/D2R_VR_Setup.iss` and `tools/settings/settings.cpp` and fails if they differ from `deps.cpp`. `DepsCache::Ensure(pin)`:
+`deps.h`: `Pin{id, version, url, file, sha256[], hosts[]}`; `D2RLoaderPin()` = `https://github.com/D2RLoader/D2RLoader/releases/download/v1.4.0-beta/D2RLoader-1.4.0-beta.zip`
+(hosts `github.com` and `*.githubusercontent.com`, where its redirect leads) with **one** accepted archive hash, `a4f45cbf…0c95` (GitHub's own digest of the asset; D2R VR's Setup and
+d2r-pcvr's `install.py` pin the same). Launchers up to 0.3.7 pinned 1.3.1-beta (`d2rloader.net/downloads/D2RLoader-1.3.1-beta.zip`, two archive hashes: the author repacked it on 2026-10-13);
+upstream took it and every earlier release down on 2026-12-02, and that address now hands out 1.4.0-beta. A test reads `installer/D2R_VR_Setup.iss` and `tools/settings/settings.cpp` when
+they are next to the launcher and fails if their pin differs from `deps.cpp`. `DepsCache::Ensure(pin)`:
 
 1. a cached file with an accepted hash → reused (no network, any mod);
 2. a cached file with another hash → deleted, fetched again;
 3. a fetched file with another hash → **deleted, `E_HASH`, nothing is installed** (tested with a stand-in `Downloader`);
 4. no cache and no downloader → `E_NOT_FOUND`.
 
-The network (`Downloader`), the unpack (an allow-list of names like d2r-pcvr's: `D2RLoader.exe`, `D2RCore.dll`, `d2rloader.mpq`, `mods\`, `d2rloader\`) and the toml edit
+The network (`Downloader`), the unpack (an allow-list of names like d2r-pcvr's: `D2RLoader.exe`, `D2RCore.dll`, `d2rloader.mpq`, `THIRD_PARTY_NOTICES.txt`, `mods\`, `d2rloader\`) and the toml edit
 (`allow_global_extensions`) are **not written**. After a download the files in the game are still checked against each mod: `requires[].files[].sha256_any_of`
-(`requirements <id>`). The three file hashes in D2R VR's example are of the 1.3.1-beta files installed on the development machine; **confirm them against a fresh unpack of the reviewed ZIP before pinning**.
+(`requirements <id>`). `ReviewedLoaders()` (deps.h) lists the reviewed releases with the hashes of their three files, newest first: 1.4.0-beta (the pin's) and 1.3.1-beta, which a
+game folder may still have and keeps (once 1.4.0-beta has saved a character, 1.3.1-beta cannot read it); `ReviewedLoaderOf` names the release all three files are of. The built-in
+manifests' `requires[d2rloader].files` accept exactly these hashes, newest first (a test checks it); both sets were checked against a fresh unpack of their reviewed ZIPs.
 
 ---
 
@@ -296,7 +300,7 @@ The network (`Downloader`), the unpack (an allow-list of names like d2r-pcvr's: 
 ```
 ┌ VR Mod Launcher ─────────────────────────────────────────────────────────────────────┐
 │ Game  [ D:\SteamLibrary\steamapps\common\Diablo II Resurrected   ▾ ]  Steam edition   │
-│       build 3.3.93787 ✔   D2RLoader 1.3.1-beta ✔   ReShade ✔                          │
+│       build 3.3.93787 ✔   D2RLoader 1.4.0-beta ✔   ReShade ✔                          │
 │                                                                                       │
 │  (●) D2R VR      0.165.0  full     BodyWalkVR       [Settings] [Logs]                 │
 │  ( ) D2R PCVR    0.3.13   preview  bearstonem       [Logs]                            │
@@ -312,7 +316,7 @@ The runtime row shows what the active mod's launch option offers. **Report** (`s
 D2RLoader, active mod + version + edition, the live plugin's SHA-256, `verify` findings, the last start (mod, option, runtime, time), the mod's `support` URL.
 
 **Log** (`<home>/logs/launcher.log`, one line each): `registered d2r-pcvr 0.3.13 (replaces 0.3.12)`, `activate d2r-pcvr (from d2r-vr) in <game>: 15 operation(s), tx …`, `committed <tx>`,
-`recover: …`, `switch failed and was undone: …`, `deps: D2RLoader-1.3.1-beta.zip reused from the cache (hash ok)`, `started d2r-pcvr 0.3.13 (option openxr, runtime vdxr, store steam, build 3.3.93787)`.
+`recover: …`, `switch failed and was undone: …`, `deps: D2RLoader-1.4.0-beta.zip reused from the cache (hash ok)`, `started d2r-pcvr 0.3.13 (option openxr, runtime vdxr, store steam, build 3.3.93787)`.
 The mod's own log is expected to print its identity from `VRMOD_ACTIVE_*` (and, proposed, its plugin id/name/version unique per mod: D2RLoader's log line should say which mod it loaded).
 
 ---
